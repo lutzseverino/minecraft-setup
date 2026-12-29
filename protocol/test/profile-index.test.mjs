@@ -103,6 +103,22 @@ test("distinct versioned URLs cannot repeat a profile ID", () => {
   );
 });
 
+for (const host of ["192.0.2.1", "198.51.100.42", "203.0.113.254"]) {
+  test(`rejects documentation IPv4 address ${host} on the index origin`, () => {
+    const indexOrigin = `https://${host}`;
+    const manifestUrl = `${indexOrigin}/default-1.json`;
+    const result = validate(
+      { ...index, profiles: [{ ...entry, manifestUrl }] },
+      indexOrigin,
+      new Map([[manifestUrl, manifest]]),
+    );
+    assert.deepEqual(
+      result.errors.map((error) => error.code),
+      ["profile.url.invalid"],
+    );
+  });
+}
+
 test("rejects unsafe and mutable discovery URLs even for matching content", () => {
   for (const [manifestUrl, expectedOrigin = origin] of [
     ["https://other.example.com/file.json"],
