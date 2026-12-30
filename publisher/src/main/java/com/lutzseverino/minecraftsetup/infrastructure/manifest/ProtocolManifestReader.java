@@ -175,12 +175,12 @@ public final class ProtocolManifestReader {
   private static void validatePublicHttpsUrl(String value) throws ManifestUnavailableException {
     try {
       URI uri = new URI(value);
-      String host = uri.getHost();
-      if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || uri.getUserInfo() != null) {
-        throw new ManifestUnavailableException(
-            "Direct resources must use public HTTPS without credentials");
-      }
-      if (!PublicAddress.accepts(host)) {
+      // The schema URI format already checks ASCII, escapes and query syntax.
+      // java.net.URI additionally permits raw brackets in fragments.
+      String fragment = uri.getRawFragment();
+      if (!"https".equals(uri.getScheme())
+          || (fragment != null && (fragment.contains("[") || fragment.contains("]")))
+          || !PublicAddress.accepts(uri.getRawAuthority())) {
         throw new ManifestUnavailableException("Direct resource URL is not public HTTPS");
       }
     } catch (URISyntaxException exception) {

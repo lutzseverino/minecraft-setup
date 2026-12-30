@@ -1847,6 +1847,8 @@ name = "minecraft-setup-manager"
 version = "0.1.4"
 dependencies = [
  "fastnbt",
+ "idna",
+ "percent-encoding",
  "reqwest 0.12.28",
  "serde",
  "serde_jcs",

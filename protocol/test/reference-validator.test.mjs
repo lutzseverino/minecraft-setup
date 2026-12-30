@@ -107,3 +107,30 @@ test("local development permits only literal loopback as an exception", () => {
     assert.equal(validate(value, development).valid, false, url);
   }
 });
+
+test("shared direct URL verdicts and fingerprints", async () => {
+  const fixture = async (path) =>
+    JSON.parse(
+      await readFile(
+        new URL(`../fixtures/v1/${path}`, import.meta.url),
+        "utf8",
+      ),
+    );
+  const value = await fixture("valid/address-fcdn.example.com.json");
+  const { valid, localOnly, invalid } = await fixture("direct-urls.json");
+  function check(url, remote, local) {
+    value.resources[0].source.url = url;
+    assert.equal(validate(value).valid, remote, url);
+    assert.equal(
+      validate(value, { allowLocalDevelopment: true }).valid,
+      local,
+      url,
+    );
+  }
+  for (const { url, fingerprint } of valid) {
+    check(url, true, true);
+    assert.equal(fingerprintManifest(value), fingerprint, url);
+  }
+  for (const url of localOnly) check(url, false, true);
+  for (const url of invalid) check(url, false, false);
+});
