@@ -284,7 +284,7 @@
     "title": "Comprovar una instal·lació manual",
     "mismatch": "Falta o no coincideix: {{resource}}.",
     "lead": "Comprova els fitxers del perfil triat sense modificar res. Les versions del Minecraft i del carregador només són informatives.",
-    "versions": "Versions necessàries",
+    "versions": "Versions necessàries:",
     "folder": "Carpeta del joc",
     "browse": "Explora",
     "dialogError": "No s’ha pogut obrir el selector de carpetes. Escriu el camí de la carpeta.",

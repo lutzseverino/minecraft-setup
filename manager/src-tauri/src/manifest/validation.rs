@@ -25,7 +25,7 @@ pub fn validate_manifest(manifest: &SetupManifest, source_url: &str) -> Result<(
     }
 
     validate_id(&manifest.id, "setup ID")?;
-    validate_text(&manifest.manifest_version, "setup version", MAX_ID_LENGTH)?;
+    validate_id(&manifest.manifest_version, "setup version")?;
     validate_text(&manifest.display_name, "server name", MAX_LABEL_LENGTH)?;
     validate_text(&manifest.server.name, "server name", MAX_LABEL_LENGTH)?;
     validate_server_address(&manifest.server.address, "server address")?;

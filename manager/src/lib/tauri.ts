@@ -488,12 +488,20 @@ export function selectManualProfile(request: InstallPlanRequest) {
 }
 
 export function pickGameFolder() {
-  return invoke<string | null>("pick_game_folder");
+  return invokeOrFallback<string | null>(
+    "pick_game_folder",
+    {},
+    `~/Minecraft/${demoManifest.install.gameDirectoryName}`,
+  );
 }
 
 export function checkManualInstallation(
   request: InstallPlanRequest,
   gameDir: string,
 ) {
-  return invoke<ManualCheck>("check_manual_installation", { request, gameDir });
+  return invokeOrFallback<ManualCheck>(
+    "check_manual_installation",
+    { request, gameDir },
+    { mismatched: [], unmanaged: [] },
+  );
 }

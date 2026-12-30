@@ -53,8 +53,11 @@ pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Str
     let validation = setup::validate_client(&plan, &document.manifest)?;
     let validation_result = minecraft::validation::validate_client_setup(&plan, &validation);
     ensure_validation_passed(&validation_result)?;
-    let installed_resources =
-        setup::installed_resources(&document.manifest, &plan, &client_setup.local_install)?;
+    let installed_resources = setup::installed_resources(
+        &document.manifest,
+        &request.profile,
+        &client_setup.local_install,
+    )?;
     let log = minecraft::install_log(&plan, &client_setup);
     crate::app_state::record_installed_server(
         &request.server_id,

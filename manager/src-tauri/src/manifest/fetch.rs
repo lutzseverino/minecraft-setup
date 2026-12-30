@@ -104,10 +104,19 @@ impl Approval {
 fn parse_index(bytes: &[u8], source: &str) -> Result<Vec<Approval>, String> {
     // Deserialize directly into closed structs so duplicate keys and nulls
     // fail. Every accepted string is ASCII (including the URI), hence NFC.
-    let index: Index =
-        serde_json::from_slice(bytes).map_err(|error| format!("Invalid profile index: {error}"))?;
+    let invalid = |error| format!("Invalid profile index: {error}");
+    let index: Index = serde_json::from_slice(bytes).map_err(invalid)?;
     if index.schema_version != 1 || !(1..=16).contains(&index.profiles.len()) {
         return Err("Expected a version 1 profile index with 1 to 16 profiles.".into());
+    }
+    // Serde also accepts positional arrays for structs. Check the original
+    // JSON shape separately so the typed parse still detects duplicate keys.
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(invalid)?;
+    if !value["profiles"]
+        .as_array()
+        .is_some_and(|entries| entries.iter().all(serde_json::Value::is_object))
+    {
+        return Err("The profile index and each profile entry must be JSON objects.".into());
     }
     let origin = Url::parse(source)
         .map_err(|_| "Invalid profile index URL.")?
@@ -148,7 +157,50 @@ fn parse_index(bytes: &[u8], source: &str) -> Result<Vec<Approval>, String> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use serde_json::json;
     use std::fs;
+
+    #[test]
+    fn rejects_positional_arrays_for_index_and_approvals() {
+        let source = format!("https://{HOST}{INDEX_PATH}");
+        let index: serde_json::Value = serde_json::from_slice(&fixture("g1.json")).unwrap();
+        let entry = &index["profiles"][0];
+        let positional = json!([
+            entry["profileId"],
+            entry["manifestUrl"],
+            entry["manifestFingerprint"]
+        ]);
+        for invalid in [
+            json!([1, index["profiles"]]),
+            json!({"schemaVersion":1, "profiles":[positional]}),
+        ] {
+            assert!(
+                parse_index(&serde_json::to_vec(&invalid).unwrap(), &source).is_err(),
+                "{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn manifest_version_must_be_an_id_for_direct_and_indexed_manifests() {
+        let mut document = generation("g1.json").remove(0);
+        document.manifest.manifest_version = "release 1".into();
+        let mut entry = document.approval.unwrap();
+        entry.manifest_fingerprint = manifest_fingerprint(&document.manifest).unwrap();
+        let index = json!({"schemaVersion":1, "profiles":[entry]});
+        for input in [document.url.as_str(), HOST] {
+            let error = discover(input, |url| {
+                Ok(Some(if url.ends_with(INDEX_PATH) {
+                    serde_json::to_vec(&index).unwrap()
+                } else {
+                    serde_json::to_vec(&document.manifest).unwrap()
+                }))
+            })
+            .unwrap_err();
+            assert!(error.contains("setup version"), "{error}");
+        }
+    }
+
     #[test]
     fn rejects_invalid_indexes_before_following_links() {
         let source = format!("https://{HOST}{INDEX_PATH}");

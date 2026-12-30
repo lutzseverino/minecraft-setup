@@ -284,7 +284,7 @@
     "title": "Check a manual installation",
     "mismatch": "Missing or different: {{resource}}.",
     "lead": "Check the selected profile’s files without changing anything. Minecraft and loader versions are shown for reference only.",
-    "versions": "Required versions",
+    "versions": "Required versions:",
     "folder": "Game folder",
     "browse": "Browse",
     "dialogError": "Could not open the folder picker. Enter the path instead.",

@@ -284,7 +284,7 @@
     "title": "Comprobar una instalación manual",
     "mismatch": "Falta o no coincide: {{resource}}.",
     "lead": "Comprueba los archivos del perfil elegido sin cambiar nada. Las versiones de Minecraft y del cargador son solo informativas.",
-    "versions": "Versiones necesarias",
+    "versions": "Versiones necesarias:",
     "folder": "Carpeta del juego",
     "browse": "Examinar",
     "dialogError": "No se pudo abrir el selector de carpetas. Escribe la ruta.",

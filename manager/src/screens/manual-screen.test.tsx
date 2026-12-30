@@ -10,6 +10,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("offers a demo folder and manual check without a Tauri runtime", async () => {
+  const { server, documents } = await tauri.resolveServerManifest({
+    address: "play.example.com",
+  });
+  const request = {
+    serverId: server.id,
+    manifestFingerprint: documents[0].manifestFingerprint,
+    profile: server.selectedProfile,
+    launcher: "manual" as const,
+  };
+  await tauri.selectManualProfile(request);
+  const folder = await tauri.pickGameFolder();
+  expect(folder).toBeTruthy();
+  await expect(
+    tauri.checkManualInstallation(request, folder ?? ""),
+  ).resolves.toEqual({
+    mismatched: [],
+    unmanaged: [],
+  });
+});
+
 it("shows manifest names and accepts both picked and typed paths", async () => {
   const { documents } = await tauri.resolveServerManifest({
     address: "play.example.com",
@@ -28,6 +49,7 @@ it("shows manifest names and accepts both picked and typed paths", async () => {
     />,
   );
   screen.getByRole("heading", { name: "Check a manual installation" });
+  screen.getByText(/^Required versions: Minecraft /);
   screen.getByText("Missing or different: Fabric API.");
   screen.getByText("mods/local.jar");
   fireEvent.click(screen.getByRole("button", { name: "Browse" }));
