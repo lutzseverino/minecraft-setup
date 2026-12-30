@@ -40,9 +40,12 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
   private final HttpServer server;
   private final ExecutorService executor;
   private final ManifestSnapshotProvider manifests;
-  private final AttestationService attestations;
-  private final FailedAttemptRateLimiter rateLimiter;
-  private final boolean trustForwardedFor;
+  private volatile Endpoint endpoint;
+
+  private record Endpoint(
+      AttestationService attestations,
+      boolean trustForwardedFor,
+      FailedAttemptRateLimiter rateLimiter) {}
 
   public LoopbackSetupHttpServer(
       String bindAddress,
@@ -52,14 +55,17 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
       AttestationService attestations,
       Clock clock)
       throws IOException {
+    this(bindAddress, port, manifests);
+    activate(attestations, trustForwardedFor, clock);
+  }
+
+  public LoopbackSetupHttpServer(String bindAddress, int port, ManifestSnapshotProvider manifests)
+      throws IOException {
     InetAddress address = InetAddress.getByName(bindAddress);
     if (!address.isLoopbackAddress()) {
       throw new IllegalArgumentException("The built-in HTTP adapter must bind to loopback");
     }
     this.manifests = Objects.requireNonNull(manifests, "manifests");
-    this.attestations = Objects.requireNonNull(attestations, "attestations");
-    this.trustForwardedFor = trustForwardedFor;
-    this.rateLimiter = new FailedAttemptRateLimiter(clock, 120, Duration.ofMinutes(1), 4096);
     this.server = HttpServer.create(new InetSocketAddress(address, port), 16);
     this.executor =
         Executors.newFixedThreadPool(
@@ -74,6 +80,29 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
     server.createContext(ATTESTATION_PATH, this::handleAttestation);
   }
 
+  public boolean isBoundTo(String bindAddress, int port) throws IOException {
+    return port == port()
+        && server.getAddress().getAddress().equals(InetAddress.getByName(bindAddress));
+  }
+
+  public void activate(AttestationService attestations, boolean trustForwardedFor, Clock clock) {
+    replaceEndpoint(
+        new Endpoint(
+            attestations,
+            trustForwardedFor,
+            new FailedAttemptRateLimiter(clock, 120, Duration.ofMinutes(1), 4096)));
+  }
+
+  public void deactivate() {
+    replaceEndpoint(null);
+  }
+
+  private void replaceEndpoint(Endpoint next) {
+    var previous = endpoint;
+    endpoint = next;
+    if (previous != null) previous.attestations().close();
+  }
+
   public void start() {
     server.start();
   }
@@ -84,13 +113,17 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
 
   @Override
   public void close() {
-    attestations.close();
+    deactivate();
     server.stop(1);
     executor.shutdownNow();
   }
 
   private void handleManifest(HttpExchange exchange) throws IOException {
     try (exchange) {
+      if (endpoint == null) {
+        exchange.sendResponseHeaders(503, -1);
+        return;
+      }
       String path = exchange.getRequestURI().getRawPath();
       if (!path.startsWith(BASE)) {
         exchange.sendResponseHeaders(404, -1);
@@ -154,7 +187,13 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
         sendProblem(exchange, 405, "method_not_allowed", "Use POST for this endpoint");
         return;
       }
-      String clientKey = clientKey(exchange);
+      var active = endpoint;
+      if (active == null) {
+        exchange.sendResponseHeaders(503, -1);
+        return;
+      }
+      var rateLimiter = active.rateLimiter();
+      String clientKey = clientKey(exchange, active.trustForwardedFor());
       if (!rateLimiter.permitsAttempt(clientKey)) {
         sendProblem(exchange, 429, "rate_limited", "Too many setup code attempts");
         return;
@@ -186,7 +225,7 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
         return;
       }
 
-      AttestationResult result = attestations.redeem(request);
+      AttestationResult result = active.attestations().redeem(request);
       if (result.acceptedFingerprint().isPresent()) {
         sendJson(
             exchange,
@@ -230,7 +269,7 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
                 "code", code)));
   }
 
-  private String clientKey(HttpExchange exchange) {
+  private static String clientKey(HttpExchange exchange, boolean trustForwardedFor) {
     String remote = exchange.getRemoteAddress().getAddress().getHostAddress();
     if (!trustForwardedFor || !exchange.getRemoteAddress().getAddress().isLoopbackAddress()) {
       return remote;

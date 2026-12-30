@@ -11,6 +11,8 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Objects;
 
 public final class AtomicFileManifestPublisher implements ManifestPublisher {
@@ -27,8 +29,19 @@ public final class AtomicFileManifestPublisher implements ManifestPublisher {
     try {
       Files.createDirectories(output.getParent());
       Path stage = Files.createTempDirectory(output.getParent(), ".setup-");
+      Deque<Path> created = new ArrayDeque<>();
       try {
-        publish(generation, stage);
+        publish(generation, stage, created);
+      } catch (IOException | RuntimeException failure) {
+        // Remove only links we created, then their directory if it was new.
+        for (Path path : created) {
+          try {
+            Files.deleteIfExists(path);
+          } catch (IOException cleanup) {
+            failure.addSuppressed(cleanup);
+          }
+        }
+        throw failure;
       } finally {
         // Cleanup failure after an index switch must never prevent activation.
         try (var files = Files.newDirectoryStream(stage)) {
@@ -48,19 +61,21 @@ public final class AtomicFileManifestPublisher implements ManifestPublisher {
     }
   }
 
-  private void publish(ManifestGeneration generation, Path stage) throws IOException {
+  private void publish(ManifestGeneration generation, Path stage, Deque<Path> created)
+      throws IOException {
     Path legacy =
         Files.write(stage.resolve("manifest.json"), generation.defaultManifest().publishedBytes());
     Path next = stage.resolve("profiles.json");
     if (generation.index().isPresent()) {
       if (output.equals(index)) throw new IOException("Reserved profiles.json output");
-      Files.createDirectories(output.resolveSibling("manifests"));
+      Path documents = output.resolveSibling("manifests");
+      if (Files.notExists(documents)) created.addFirst(Files.createDirectory(documents));
       for (var manifest : generation.manifests()) {
         Path target = output.resolveSibling(manifest.fingerprint().documentPath());
         Path document = Files.write(stage.resolve(target.getFileName()), manifest.publishedBytes());
         // A hard link exposes complete bytes and cannot replace a concurrent winner.
         try {
-          Files.createLink(target, document);
+          created.addFirst(Files.createLink(target, document));
         } catch (FileAlreadyExistsException exists) {
           if (Files.isSymbolicLink(target) || Files.mismatch(target, document) != -1) {
             throw new IOException("Immutable manifest differs: " + target, exists);

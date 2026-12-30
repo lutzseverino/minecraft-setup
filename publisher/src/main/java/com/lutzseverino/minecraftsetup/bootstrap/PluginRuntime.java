@@ -18,10 +18,12 @@ import com.lutzseverino.minecraftsetup.infrastructure.persistence.SecureChalleng
 import com.lutzseverino.minecraftsetup.infrastructure.publisher.AtomicFileManifestPublisher;
 import com.lutzseverino.minecraftsetup.platform.bukkit.AuthMeAdapter;
 import com.lutzseverino.minecraftsetup.platform.bukkit.AuthMeLoginListener;
+import com.lutzseverino.minecraftsetup.platform.bukkit.BukkitSettingsReader;
 import com.lutzseverino.minecraftsetup.platform.bukkit.LoginMessageRenderer;
 import com.lutzseverino.minecraftsetup.platform.bukkit.SetupLoginListener;
 import java.nio.file.Path;
 import java.time.Clock;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
@@ -31,7 +33,7 @@ final class PluginRuntime implements AutoCloseable {
   private final CachedManifestSnapshotProvider manifests;
   private final ManifestPublicationService publication;
   private final Listener listener;
-  private final LoopbackSetupHttpServer httpServer;
+  private LoopbackSetupHttpServer httpServer;
 
   private PluginRuntime(
       SetupPublisherSettings settings,
@@ -46,12 +48,9 @@ final class PluginRuntime implements AutoCloseable {
     this.httpServer = httpServer;
   }
 
-  static PluginRuntime start(
-      Plugin plugin,
-      SetupPublisherSettings settings,
-      CachedManifestSnapshotProvider manifests,
-      Runnable stopPrevious)
+  static PluginRuntime start(Plugin plugin, SetupPublisherSettings settings, PluginRuntime previous)
       throws Exception {
+    var manifests = previous == null ? new CachedManifestSnapshotProvider() : previous.manifests;
     var manager = plugin.getServer().getPluginManager();
     settings.gate().validate(plugin.getServer().getOnlineMode(), settings.http());
     var authMe = settings.gate().authMe() ? new AuthMeAdapter(manager) : null;
@@ -71,49 +70,72 @@ final class PluginRuntime implements AutoCloseable {
                 : new ProfileIndexReader(settings.publicUrl(), settings.profileSources()),
             manifests,
             new AtomicFileManifestPublisher(settings.publicationOutput()));
-    ManifestGeneration loaded =
-        settings.publishOnStart() ? publication.publish() : publication.activateWithoutPublishing();
-
-    stopPrevious.run();
     InMemoryChallengeRepository challenges = new InMemoryChallengeRepository(clock, 10_000);
-    Path recordsPath = plugin.getDataFolder().toPath().resolve("state/compliance.json");
-    JsonComplianceRepository compliance = new JsonComplianceRepository(recordsPath);
     ChallengeIssuer challengeIssuer =
         new ChallengeIssuer(
             challenges, new SecureChallengeCodeGenerator(), clock, settings.gate().challengeTtl());
+    Path recordsPath = plugin.getDataFolder().toPath().resolve("state/compliance.json");
     SetupCompliancePolicy policy =
         new SetupCompliancePolicy(settings.gate().mode(), settings.gate().failurePolicy());
-    LoginGateService loginGate =
-        new LoginGateService(policy, manifests, compliance, challengeIssuer);
-    AttestationService attestations =
-        new AttestationService(challenges, compliance, manifests, clock);
+    var http = settings.http();
+    var oldServer = previous == null ? null : previous.httpServer;
+    boolean reuse =
+        http.enabled() && oldServer != null && oldServer.isBoundTo(http.bindAddress(), http.port());
+    LoopbackSetupHttpServer server = reuse ? oldServer : null;
+    Listener listener = null;
+    ManifestGeneration loaded;
+    try {
+      if (http.enabled() && !reuse) {
+        server = new LoopbackSetupHttpServer(http.bindAddress(), http.port(), manifests);
+        server.start();
+      }
 
-    Listener listener;
-    String bypass = settings.gate().bypassPermission();
-    if (authMe != null) {
-      var login = new AuthMeLoginListener(authMe, loginGate, bypass, messages, plugin.getLogger());
-      authMe.register(plugin, login);
-      listener = login;
-    } else {
-      listener = new SetupLoginListener(loginGate, bypass, messages);
-      manager.registerEvents(listener, plugin);
+      // Redemptions use this same lock. Drain saves before reading the file and
+      // retire the old writer before a waiting request can save to it.
+      synchronized (manifests) {
+        var compliance = new JsonComplianceRepository(recordsPath, previous != null);
+        var loginGate = new LoginGateService(policy, manifests, compliance, challengeIssuer);
+        var attestations = new AttestationService(challenges, compliance, manifests, clock);
+        String bypass = settings.gate().bypassPermission();
+        if (authMe != null) {
+          var login =
+              new AuthMeLoginListener(authMe, loginGate, bypass, messages, plugin.getLogger());
+          listener = login;
+          authMe.register(plugin, login);
+        } else {
+          listener = new SetupLoginListener(loginGate, bypass, messages);
+          manager.registerEvents(listener, plugin);
+        }
+
+        loaded =
+            settings.publishOnStart()
+                ? publication.publish()
+                : publication.activateWithoutPublishing();
+        if (oldServer != null && !reuse) oldServer.deactivate();
+        if (server != null) server.activate(attestations, http.trustForwardedFor(), clock);
+      }
+    } catch (Exception failure) {
+      if (listener != null) HandlerList.unregisterAll(listener);
+      if (server != null && !reuse) server.close();
+      throw failure;
     }
 
-    LoopbackSetupHttpServer server = null;
-    if (settings.http().enabled()) {
-      server =
-          new LoopbackSetupHttpServer(
-              settings.http().bindAddress(),
-              settings.http().port(),
-              settings.http().trustForwardedFor(),
-              manifests,
-              attestations,
-              clock);
-      server.start();
+    if (previous != null) {
+      if (reuse) previous.httpServer = null;
+      previous.close();
     }
-
     plugin.getLogger().info("Loaded setup manifest " + loaded.approvals().pairs());
     return new PluginRuntime(settings, manifests, publication, listener, server);
+  }
+
+  PluginRuntime reload(Plugin plugin) throws Exception {
+    // Bukkit's reloadConfig logs malformed YAML and silently uses the bundled defaults.
+    var directory = plugin.getDataFolder().toPath();
+    var config = new YamlConfiguration();
+    config.load(directory.resolve("config.yml").toFile());
+    var defaults = plugin.getConfig().getDefaults();
+    if (defaults != null) config.setDefaults(defaults);
+    return start(plugin, BukkitSettingsReader.read(config, directory), this);
   }
 
   SetupPublisherSettings settings() {
