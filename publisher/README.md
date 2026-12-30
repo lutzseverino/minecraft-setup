@@ -27,7 +27,7 @@ adapter for discovery and setup attestation.
 ## Install
 
 Download the plugin JAR from the
-[GitHub Releases page](https://github.com/lutzseverino/minecraft-setup-publisher/releases),
+[GitHub Releases page](https://github.com/lutzseverino/minecraft-setup/releases),
 place it in the Paper server's `plugins` directory, and restart the server. The
 plugin targets Paper 1.20.1 or newer on Java 17 or newer.
 
@@ -98,7 +98,8 @@ together.
 
 With `gate.mode: enforce`, a plugin that cannot start refuses everyone until you
 fix it and restart, and one that cannot read setup state admits only players
-with the bypass permission.
+with the bypass permission. With `gate.authme: true` it also refuses everyone
+once AuthMe stops.
 
 ## Development
 
