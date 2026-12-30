@@ -25,7 +25,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -222,9 +221,7 @@ public final class ProtocolManifestReader {
       throw new ManifestUnavailableException("Text must use Unicode NFC at " + path);
     }
     if (node.isObject()) {
-      Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
-      while (fields.hasNext()) {
-        Map.Entry<String, JsonNode> field = fields.next();
+      for (Map.Entry<String, JsonNode> field : node.properties()) {
         if (!Normalizer.isNormalized(field.getKey(), Normalizer.Form.NFC)) {
           throw new ManifestUnavailableException("Property names must use Unicode NFC at " + path);
         }

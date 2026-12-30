@@ -35,8 +35,8 @@ public final class MessageCatalogReader {
     var mappings = resolution.path("clientLocalePrefixes");
     if (!mappings.isObject()) throw invalid("clientLocalePrefixes");
     mappings
-        .fields()
-        .forEachRemaining(
+        .properties()
+        .forEach(
             entry -> {
               var key = entry.getKey().toLowerCase(Locale.ROOT).replace('-', '_');
               String value = entry.getValue().textValue();
