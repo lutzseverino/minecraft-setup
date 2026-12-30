@@ -155,10 +155,13 @@ mod tests {
             let mut manifest: Value =
                 serde_json::from_slice(&fixture("shared-2026.11.1.json")).unwrap();
             manifest["minecraft"]["loader"] = json!({"kind":"none"});
+            let hex = |bytes: &[u8]| -> String {
+                bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+            };
             manifest["resources"] = json!([{
                 "id":"a","name":"Settings","fileName":"a.txt","target":"config","resourceType":"config","required":false,
                 "source":{"kind":"direct","url":format!("{origin}/a.txt")},
-                "hashes":{"sha256":format!("{:x}",Sha256::digest(b"abc")),"sha512":format!("{:x}",Sha512::digest(b"abc"))}
+                "hashes":{"sha256":hex(&Sha256::digest(b"abc")),"sha512":hex(&Sha512::digest(b"abc"))}
             }]);
             let (address, docs) =
                 crate::manifest::fetch::discover(&format!("{origin}/manifest.json"), |_| {
