@@ -6,6 +6,10 @@ import java.util.regex.Pattern;
 public record ManifestFingerprint(String value) {
   private static final Pattern V1 = Pattern.compile("msm-v1-sha256:[0-9a-f]{64}");
 
+  public String documentPath() {
+    return "manifests/" + value.substring("msm-v1-sha256:".length()) + ".json";
+  }
+
   public ManifestFingerprint {
     Objects.requireNonNull(value, "value");
     if (!V1.matcher(value).matches()) {

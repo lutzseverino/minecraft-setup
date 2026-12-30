@@ -13,7 +13,7 @@ public record ComplianceRecord(
     Objects.requireNonNull(validatedAt, "validatedAt");
   }
 
-  public boolean matches(ManifestFingerprint currentFingerprint) {
-    return fingerprint.equals(currentFingerprint);
+  public boolean matches(ApprovedProfiles current) {
+    return current.contains(profileId, fingerprint);
   }
 }

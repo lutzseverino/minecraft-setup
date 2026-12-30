@@ -4,16 +4,20 @@ import com.lutzseverino.minecraftsetup.domain.FailurePolicy;
 import com.lutzseverino.minecraftsetup.domain.GateMode;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 
 public record SetupPublisherSettings(
     Path manifestSource,
+    List<Path> profileSources,
+    String publicUrl,
     boolean publishOnStart,
     Path publicationOutput,
     HttpSettings http,
     GateSettings gate,
-    MessageSettings messages) {
+    Messages messages) {
   public SetupPublisherSettings {
+    profileSources = List.copyOf(profileSources);
     Objects.requireNonNull(manifestSource, "manifestSource");
     Objects.requireNonNull(publicationOutput, "publicationOutput");
     Objects.requireNonNull(http, "http");
@@ -34,9 +38,23 @@ public record SetupPublisherSettings(
   public record GateSettings(
       GateMode mode,
       boolean identityForwardingTrusted,
+      boolean authMe,
       FailurePolicy failurePolicy,
       Duration challengeTtl,
       String bypassPermission) {
+    public void validate(boolean onlineMode, HttpSettings http) {
+      if (mode != GateMode.ENFORCE) return;
+      if (!onlineMode && !authMe) {
+        throw new IllegalArgumentException(
+            "Offline gate.mode=enforce requires gate.authme=true and AuthMe 6");
+      }
+      if (!http.enabled())
+        throw new IllegalArgumentException("gate.mode=enforce requires http.enabled=true");
+      if (!http.trustForwardedFor())
+        throw new IllegalArgumentException(
+            "gate.mode=enforce requires http.trust-forwarded-for=true and a sanitizing reverse proxy");
+    }
+
     public GateSettings {
       Objects.requireNonNull(mode, "mode");
       Objects.requireNonNull(failurePolicy, "failurePolicy");
@@ -48,8 +66,12 @@ public record SetupPublisherSettings(
     }
   }
 
+  public sealed interface Messages permits MessageSettings, CatalogSettings {}
+
+  public record CatalogSettings(Path path, String setupManagerUrl) implements Messages {}
+
   public record MessageSettings(
-      String setupRequired, String setupOutdated, String serviceUnavailable) {
+      String setupRequired, String setupOutdated, String serviceUnavailable) implements Messages {
     public MessageSettings {
       setupRequired = requireSetupMessage(setupRequired, "setup-required");
       setupOutdated = requireSetupMessage(setupOutdated, "setup-outdated");
