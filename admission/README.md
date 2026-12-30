@@ -1,0 +1,32 @@
+# Minecraft Admission
+
+Minecraft Admission lets invited players join an offline-mode Paper server.
+A player enters a single-use code before signing in with AuthMe. Membership
+starts only after successful authentication. Returning members skip the dialog.
+
+Use Paper with the 1.21.11 dialog and configuration APIs or newer, the Java
+version required by your server (at least 21), and AuthMe 6. The target setup
+uses Paper 26.3, AuthMe 6.0.1 and LuckPerms. The setup publisher is optional.
+
+> [!WARNING]
+> Back up the vanilla whitelist before installing. Admission enables it and
+> removes every entry outside its membership records, including **all existing
+> entries on a fresh install**. It records each removal.
+
+Put `MinecraftAdmission-<version>.jar` from
+[Releases](https://github.com/lutzseverino/minecraft-setup/releases) in
+`plugins/`, restart, and issue the first owner's invitation from the console.
+Follow [Install and invite the owner](docs/usage/how-to/install.md) and the
+[operator reference](docs/usage/reference/operations.md) for permissions,
+recovery, messages and backups.
+
+Build with `npm run check:admission` from the repository root or
+`./mvnw verify` here on JDK 21. The JAR appears in `target/`.
+See the [MIT license](LICENSE).
+
+## Releases
+
+After [release approval](../docs/development/component-releases.md), tag the
+verified commit with `admission-v<version>` matching `pom.xml`. The release
+workflow verifies and publishes the JAR and SHA-256 checksum. Versions
+starting with `0.` are prereleases.

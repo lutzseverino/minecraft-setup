@@ -1,0 +1,31 @@
+# Release admission independently from this repository
+
+## Status
+
+Accepted. The owner delegated the choice on 2026-12-30 for
+[invitation-based admission](https://github.com/lutzseverino/homelab/issues/358).
+
+## Context
+
+Admission and the publisher's setup gate both decide whether a player can
+continue at AuthMe's `LoginEvent`. Admission must act first so that a refused
+player cannot receive a setup challenge.
+
+## Decision
+
+Keep `admission/` beside `publisher/` and release it independently using
+`admission-v…` tags. Admission listens at `LOWEST` and the setup gate at
+`HIGHEST`. Neither plugin requires the other.
+
+## Consequences
+
+Changes affecting event order can be reviewed together. Each plugin keeps its
+own Paper API baseline, build and AuthMe adapter, so compatibility checks
+must cover both adapters when AuthMe changes.
+
+## Alternatives Considered
+
+- StreamGuard is a separate streaming product. Access to a Minecraft server
+  should be manageable independently of streaming.
+- A new repository would separate changes to the same login sequence and
+  duplicate repository maintenance.

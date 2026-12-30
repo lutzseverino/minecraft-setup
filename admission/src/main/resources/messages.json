@@ -1,0 +1,151 @@
+{
+  "defaultLocale": "en",
+  "locales": [
+    "en"
+  ],
+  "localeResolution": {
+    "clientLocalePrefixes": {
+      "en": "en"
+    },
+    "otherwise": "en"
+  },
+  "style": {
+    "prefix": "Server",
+    "separator": "»",
+    "tones": {
+      "brand": "#3fb8af",
+      "info": "#d8dee9",
+      "success": "#8fd18b",
+      "warning": "#f2c14e",
+      "error": "#ef6f6c",
+      "muted": "#8a93a3"
+    }
+  },
+  "messages": {
+    "invite.required": {
+      "surface": "kick",
+      "tone": "warning",
+      "en": "You need an invitation to join this server."
+    },
+    "invite.expired": {
+      "surface": "kick",
+      "tone": "warning",
+      "en": "Your invitation expired. Ask for a new one."
+    },
+    "invite.membership-revoked": {
+      "surface": "kick",
+      "tone": "warning",
+      "en": "Your membership has ended."
+    },
+    "invite.code-invalid": {
+      "surface": "kick",
+      "tone": "error",
+      "en": "Invalid invitation code or time expired. Reconnect to try again."
+    },
+    "invite.unavailable": {
+      "surface": "kick",
+      "tone": "error",
+      "en": "Admission is unavailable. Try again later."
+    },
+    "invite.code-title": {
+      "surface": "dialog",
+      "tone": "brand",
+      "en": "Accept your invitation"
+    },
+    "invite.code-prompt": {
+      "surface": "dialog",
+      "tone": "info",
+      "en": "Enter your invitation code within two minutes. Then sign in to join."
+    },
+    "invite.code-label": {
+      "surface": "dialog",
+      "tone": "info",
+      "en": "Invitation code"
+    },
+    "invite.code-submit": {
+      "surface": "dialog",
+      "tone": "success",
+      "en": "Submit"
+    },
+    "invite.accepted": {
+      "surface": "chat",
+      "tone": "success",
+      "en": "Welcome, {player}! Your membership is active."
+    },
+    "invite.issued": {
+      "surface": "chat",
+      "tone": "success",
+      "en": "Invited {player} until {expires}."
+    },
+    "invite.cancelled": {
+      "surface": "chat",
+      "tone": "success",
+      "en": "Cancelled the invitation for {player}."
+    },
+    "invite.code-issued": {
+      "surface": "chat",
+      "tone": "info",
+      "en": "Click to copy the invitation code for {player}."
+    },
+    "invite.code-console": {
+      "surface": "chat",
+      "tone": "info",
+      "en": "Invitation code for {player}: {code}"
+    },
+    "invite.name-invalid": {
+      "surface": "chat",
+      "tone": "error",
+      "en": "Invalid player name: {player}."
+    },
+    "invite.already-member": {
+      "surface": "chat",
+      "tone": "warning",
+      "en": "{player} is already a member."
+    },
+    "invite.already-pending": {
+      "surface": "chat",
+      "tone": "warning",
+      "en": "{player} already has an invitation."
+    },
+    "invite.not-found": {
+      "surface": "chat",
+      "tone": "warning",
+      "en": "No invitation found for {player}."
+    },
+    "invite.not-member": {
+      "surface": "chat",
+      "tone": "warning",
+      "en": "{player} is not a member."
+    },
+    "invite.revoked": {
+      "surface": "chat",
+      "tone": "success",
+      "en": "Revoked membership for {player}."
+    },
+    "invite.recovery-issued": {
+      "surface": "chat",
+      "tone": "success",
+      "en": "Invited {new} to take over membership from {player} by {expires}."
+    },
+    "invite.list-empty": {
+      "surface": "chat",
+      "tone": "info",
+      "en": "There are no entries to show."
+    },
+    "invite.list-pending": {
+      "surface": "chat",
+      "tone": "info",
+      "en": "Pending: {player}, invited by {inviter} until {expires}."
+    },
+    "invite.list-member": {
+      "surface": "chat",
+      "tone": "info",
+      "en": "Member: {player} since {since}, invited by {inviter}."
+    },
+    "common.unexpected-error": {
+      "surface": "chat",
+      "tone": "error",
+      "en": "Could not save the change. Try again later."
+    }
+  }
+}

@@ -1,0 +1,36 @@
+name: Admission CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admission-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    defaults:
+      run:
+        working-directory: admission
+    name: Verify admission
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          cache: maven
+          cache-dependency-path: admission/pom.xml
+          distribution: temurin
+          java-version: 21
+
+      - name: Verify
+        run: ./mvnw --batch-mode --no-transfer-progress verify

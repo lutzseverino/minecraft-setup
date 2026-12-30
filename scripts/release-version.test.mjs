@@ -4,7 +4,9 @@ import test from "node:test";
 
 import { checkReleaseVersion, parseReleaseTag } from "./release-version.mjs";
 
-for (const component of ["protocol", "manager", "publisher"]) {
+const components = ["protocol", "manager", "publisher", "admission"];
+for (const component of components) {
+  const maven = ["publisher", "admission"].includes(component);
   test(`${component} rejects tags from other components and malformed versions`, () => {
     assert.equal(parseReleaseTag(component, `${component}-v1.2.3`), "1.2.3");
     for (const tag of [
@@ -14,7 +16,7 @@ for (const component of ["protocol", "manager", "publisher"]) {
       `${component}-v1.2`,
       `${component}-v1.2.3-beta.1`,
       `${component}-v1x2x3`,
-      ...["protocol", "manager", "publisher"]
+      ...components
         .filter((name) => name !== component)
         .map((name) => `${name}-v1.2.3`),
     ]) {
@@ -28,15 +30,14 @@ for (const component of ["protocol", "manager", "publisher"]) {
   test(`${component} validates its own version source and rejects mismatches`, async () => {
     const source = await readFile(
       new URL(
-        `../${component}/${component === "publisher" ? "pom.xml" : "package.json"}`,
+        `../${component}/${maven ? "pom.xml" : "package.json"}`,
         import.meta.url,
       ),
       "utf8",
     );
-    const version =
-      component === "publisher"
-        ? source.match(/<version>([^<]+)<\/version>/)[1]
-        : JSON.parse(source).version;
+    const version = maven
+      ? source.match(/<version>([^<]+)<\/version>/)[1]
+      : JSON.parse(source).version;
     assert.deepEqual(
       await checkReleaseVersion(component, `${component}-v${version}`),
       {

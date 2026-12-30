@@ -88,6 +88,7 @@ check rust-fmt manager cargo fmt --manifest-path src-tauri/Cargo.toml --all -- -
 check rust-test manager cargo test --manifest-path src-tauri/Cargo.toml --all-targets --all-features
 check rust-clippy manager cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
 check publisher publisher ./mvnw --batch-mode --no-transfer-progress verify
+check admission admission ./mvnw --batch-mode --no-transfer-progress verify
 check clean-tree . git diff --exit-code
 printf '\nBEGIN SETUP SANDBOX RESULT\nhead: %s\nimage: %s\nagent-layer: %s\n' "$head_sha" "$image_digest" "$layer_revision"
 printf 'identity: '; id

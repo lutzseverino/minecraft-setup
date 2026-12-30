@@ -1,0 +1,18 @@
+name: MinecraftAdmission
+version: '${project.version}'
+main: com.lutzseverino.minecraftadmission.bootstrap.MinecraftAdmissionPlugin
+api-version: '1.21.11'
+depend: [AuthMe]
+author: lutzseverino
+description: Invitation-based membership for offline servers.
+commands:
+  invite:
+    description: Issue and manage invitations and memberships.
+    usage: /invite <create|cancel|list|revoke|recover> [player] [new]
+permissions:
+  maresmemc.invitation.issue:
+    description: Issue invitations and list or cancel your own.
+    default: false
+  maresmemc.invitation.manage:
+    description: Manage all invitations and memberships.
+    default: false

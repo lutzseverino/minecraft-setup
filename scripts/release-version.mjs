@@ -1,10 +1,15 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
-const components = ["protocol", "manager", "publisher"];
+const manifests = {
+  protocol: "package.json",
+  manager: "package.json",
+  publisher: "pom.xml",
+  admission: "pom.xml",
+};
 
 export function parseReleaseTag(component, tag) {
-  if (!components.includes(component)) {
+  if (!Object.hasOwn(manifests, component)) {
     throw new Error(`Unknown release component: ${component}.`);
   }
   const match = new RegExp(
@@ -21,15 +26,13 @@ export function parseReleaseTag(component, tag) {
 export async function checkReleaseVersion(component, tag) {
   const version = parseReleaseTag(component, tag);
   const root = new URL("../", import.meta.url);
+  const manifest = manifests[component];
   const source = await readFile(
-    new URL(
-      `${component}/${component === "publisher" ? "pom.xml" : "package.json"}`,
-      root,
-    ),
+    new URL(`${component}/${manifest}`, root),
     "utf8",
   );
   const expected =
-    component === "publisher"
+    manifest === "pom.xml"
       ? source.match(/<version>([^<]+)<\/version>/)?.[1]
       : JSON.parse(source).version;
   if (version !== expected) {

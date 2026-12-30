@@ -1,0 +1,115 @@
+package com.lutzseverino.minecraftadmission.platform.bukkit;
+
+import com.destroystokyo.paper.ClientOption;
+import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
+import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
+import com.lutzseverino.minecraftadmission.application.Admission;
+import com.lutzseverino.minecraftadmission.application.Sessions;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
+import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import io.papermc.paper.registry.data.dialog.*;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import java.util.*;
+import net.kyori.adventure.key.Key;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+public final class AdmissionListener implements Listener {
+  private static final Key SUBMIT = Key.key("minecraftadmission", "submit");
+  private final Admission admission;
+  private final Sessions sessions;
+  private final AuthMeAdapter auth;
+  private final Messages messages;
+
+  public AdmissionListener(Admission admission, AuthMeAdapter auth, Messages messages) {
+    this.admission = admission;
+    this.sessions = new Sessions(admission);
+    this.auth = auth;
+    this.messages = messages;
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void verify(ProfileWhitelistVerifyEvent event) {
+    String reason;
+    try {
+      reason = admission.refusal(Objects.requireNonNull(event.getPlayerProfile().getId()));
+    } catch (RuntimeException e) {
+      reason = "invite.unavailable";
+    }
+    event.setWhitelisted(reason == null);
+    if (reason != null) event.kickMessage(messages.render(reason, null, Map.of()));
+  }
+
+  @EventHandler(priority = EventPriority.LOW)
+  public void configure(AsyncPlayerConnectionConfigureEvent event) {
+    var connection = event.getConnection();
+    String tag = connection.getClientOption(ClientOption.LOCALE);
+    Locale locale = tag == null ? null : Locale.forLanguageTag(tag.replace('_', '-'));
+    String reason;
+    try {
+      reason =
+          sessions.configure(
+              connection.getProfile().getId(),
+              connection.getAddress(),
+              connection,
+              connection::isConnected,
+              () -> connection.getAudience().showDialog(dialog(locale)));
+    } catch (RuntimeException e) {
+      reason = "invite.unavailable";
+    }
+    if (reason != null && connection.isConnected())
+      connection.disconnect(messages.render(reason, locale, Map.of()));
+  }
+
+  private Dialog dialog(Locale locale) {
+    var title = messages.render("invite.code-title", locale, Map.of());
+    var prompt = messages.render("invite.code-prompt", locale, Map.of());
+    var label = messages.render("invite.code-label", locale, Map.of());
+    var submit = messages.render("invite.code-submit", locale, Map.of());
+    var base =
+        DialogBase.builder(title)
+            .canCloseWithEscape(false)
+            .body(List.of(DialogBody.plainMessage(prompt)))
+            .inputs(List.of(DialogInput.text("code", label).build()))
+            .build();
+    var button =
+        ActionButton.builder(submit).action(DialogAction.customClick(SUBMIT, null)).build();
+    return Dialog.create(factory -> factory.empty().base(base).type(DialogType.notice(button)));
+  }
+
+  @EventHandler
+  public void click(PlayerCustomClickEvent event) {
+    if (!SUBMIT.equals(event.getIdentifier())) return;
+    var response = event.getDialogResponseView();
+    sessions.answer(
+        event.getCommonConnection(), response == null ? null : response.getText("code"));
+  }
+
+  @EventHandler
+  public void closed(PlayerConnectionCloseEvent event) {
+    sessions.closed();
+  }
+
+  @EventHandler
+  public void quit(PlayerQuitEvent event) {
+    var player = event.getPlayer();
+    sessions.quit(player.getUniqueId(), player.getConnection().getAddress());
+  }
+
+  public void login(Player player) {
+    if (player == null || !player.isOnline()) return;
+    String result =
+        sessions.login(
+            player.getUniqueId(), player.getConnection().getAddress(), auth.authenticated(player));
+    if (result == null) return;
+    if (result.equals("invite.accepted"))
+      player.sendMessage(
+          messages.render(result, player.locale(), Map.of("player", player.getName())));
+    else player.kick(messages.render(result, player.locale(), Map.of()));
+  }
+}

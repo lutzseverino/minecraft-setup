@@ -16,6 +16,7 @@
       "scripts/verify-agent-sandbox.test.mjs",
       "!manager",
       "!publisher",
+      "!admission",
       "!protocol"
     ]
   },
