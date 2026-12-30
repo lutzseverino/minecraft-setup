@@ -11,5 +11,5 @@ explanatory guidance and the JavaScript reference implementation.
 
 - [Architecture decisions](adr/README.md): repository boundaries and migration decisions.
 
-Component documentation: [manager](../manager/docs/README.md) and
-[publisher](../publisher/docs/README.md).
+Component documentation: [manager](../manager/docs/README.md),
+[publisher](../publisher/docs/README.md) and [admission](../admission/docs/README.md).

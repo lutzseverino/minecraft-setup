@@ -38,6 +38,7 @@ const checks = {
     ],
   ],
   publisher: [[maven, "--batch-mode", "--no-transfer-progress", "verify"]],
+  admission: [[maven, "--batch-mode", "--no-transfer-progress", "verify"]],
 };
 
 function run(directory, [command, ...args]) {

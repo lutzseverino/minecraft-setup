@@ -30,3 +30,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore
+  - package-ecosystem: maven
+    directory: /admission
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore

@@ -1,6 +1,6 @@
 # Component releases
 
-Release protocol, manager, and publisher independently from this repository.
+Release protocol, manager, publisher, and admission independently from this repository.
 
 ## Tags and version checks
 
@@ -8,6 +8,7 @@ Release protocol, manager, and publisher independently from this repository.
 | --- | --- | --- | --- |
 | Protocol | `protocol-v1.1.1` | `protocol/package.json` | `protocol-release.yml` |
 | Manager | `manager-v0.1.4` | manager package, Cargo package, and Tauri config | `manager-release.yml` |
+| Admission | `admission-v0.1.0` | `admission/pom.xml` | `admission-release.yml` |
 | Publisher | `publisher-v0.1.0` | `publisher/pom.xml` | `publisher-release.yml` |
 
 Examples show tag syntax, not a request to publish the current versions. The
@@ -23,6 +24,9 @@ republish old assets or push an old tag to replay publication. Historical signed
 annotations keep their original internal names.
 
 ## Artifact and update boundaries
+
+Admission publishes `MinecraftAdmission-<version>.jar` and its SHA-256 checksum.
+It verifies the exact draft assets and refuses to replace a public release.
 
 The publisher retains `MinecraftSetupPublisher-<version>.jar`, its SHA-256
 checksum, exact draft asset inventory checks, and public-release replacement
@@ -53,5 +57,6 @@ end-to-end updater acceptance remain
 [homelab #351](https://github.com/lutzseverino/homelab/issues/351).
 Source checks and unsigned CI bundles do not satisfy that gate. Publication
 requires its separate operational approval. Component guides retain the release
-procedures: [manager](../../manager/docs/development/how-to/publish-a-release.md) and
-[publisher](../../publisher/docs/development/how-to/publish-a-release.md).
+procedures for [manager](../../manager/docs/development/how-to/publish-a-release.md),
+[publisher](../../publisher/docs/development/how-to/publish-a-release.md) and
+[admission](../../admission/README.md#releases).

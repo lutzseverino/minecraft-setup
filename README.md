@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Minecraft Setup</h1>
-  <p>A desktop app and Paper plugin that help players prepare a Minecraft client for a server.</p>
+  <p>A desktop app and Paper plugins for client setup and invitation-based admission.</p>
 
   [![Node.js 24](https://img.shields.io/badge/Node.js-24-339933)](https://nodejs.org/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6)](https://www.typescriptlang.org/)
@@ -17,13 +17,14 @@ and applies the requested changes.
 
 ## Installation
 
-Get native desktop installers or the Paper plugin JAR from the
+Get native desktop installers or Paper plugin JARs from the
 [component releases](https://github.com/lutzseverino/minecraft-setup/releases).
 [Historical desktop installers](https://github.com/lutzseverino/minecraft-setup-manager/releases)
 and [historical plugin JARs](https://github.com/lutzseverino/minecraft-setup-publisher/releases)
 remain available in their original repositories. Assets are not republished.
 The desktop app needs an installed Minecraft Launcher. Put the plugin JAR in
-Paper's `plugins` directory and restart the server.
+Paper's `plugins` directory and restart the server. Before installing admission,
+[back up the whitelist](admission/docs/usage/how-to/install.md).
 
 The current desktop and plugin versions are development prereleases. Native
 installers are not yet notarized or signed by a recognized publisher; updater
@@ -34,6 +35,7 @@ signatures remain a separate verification mechanism.
 - Define language-neutral setup requirements in [protocol](protocol/README.md).
 - Review and apply client setup with [manager](manager/README.md).
 - Publish and optionally enforce requirements with [publisher](publisher/README.md).
+- Invite players to an offline server with [admission](admission/README.md).
 - Release each component independently with its own version and toolchain.
 
 ## Usage
