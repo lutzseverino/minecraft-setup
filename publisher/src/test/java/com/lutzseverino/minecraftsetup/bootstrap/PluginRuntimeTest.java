@@ -60,7 +60,6 @@ class PluginRuntimeTest {
   private final YamlConfiguration config = new YamlConfiguration();
   private boolean failRegistration;
   private StartupRefusal refusal;
-  private boolean unreadable;
   private Plugin plugin;
   private PluginRuntime active;
   private Path source;
@@ -118,10 +117,7 @@ class PluginRuntimeTest {
             method ->
                 switch (method) {
                   case "getServer" -> server;
-                  case "getConfig" -> {
-                    if (unreadable) throw new IllegalStateException("Unreadable");
-                    yield config;
-                  }
+                  case "getConfig" -> config;
                   case "getDataFolder" -> root.toFile();
                   case "getLogger" -> Logger.getAnonymousLogger();
                   default -> throw new AssertionError(method);
@@ -172,24 +168,28 @@ class PluginRuntimeTest {
   void failedStartRefusesEveryoneOnlyWhileEnforcing() throws Exception {
     for (String mode : List.of("off", "advisory")) {
       config.set("gate.mode", mode);
-      config.save(root.resolve("config.yml").toFile());
-      assertFalse(PluginRuntime.refuseEveryone(plugin));
+      assertFalse(PluginRuntime.refuseEveryone(plugin, config));
       assertNull(refusal);
     }
     config.set("gate.mode", "enforce");
     config.set("messages.service-unavailable", "<red>Closed</red>");
-    config.save(root.resolve("config.yml").toFile());
-    assertEquals("Closed", refusedAtStart());
+    assertEquals("Closed", refusedAtStart(config));
     config.set("messages.catalog", "missing.json");
-    assertEquals("The setup check is temporarily unavailable.", refusedAtStart());
-    // YAML tags such as !Closed throw an unchecked exception that Bukkit does not handle.
-    Files.writeString(root.resolve("config.yml"), "gate:\n  mode: enforce\nmessages: !Closed");
-    unreadable = true;
-    assertEquals("The setup check is temporarily unavailable.", refusedAtStart());
+    assertEquals("The setup check is temporarily unavailable.", refusedAtStart(config));
   }
 
-  private String refusedAtStart() throws Exception {
-    assertTrue(PluginRuntime.refuseEveryone(plugin));
+  @Test
+  void unreadableConfigRefusesEveryoneWhateverItsMode() throws Exception {
+    // Bukkit does not handle the unchecked exception that an unknown tag such as !Closed causes.
+    for (String yaml : List.of("gate:\n  mode: 'off'\nhttp: [", "messages: !Closed")) {
+      Files.writeString(root.resolve("config.yml"), yaml);
+      assertThrows(Exception.class, () -> PluginRuntime.loadConfig(plugin));
+    }
+    assertEquals("The setup check is temporarily unavailable.", refusedAtStart(null));
+  }
+
+  private String refusedAtStart(YamlConfiguration config) throws Exception {
+    assertTrue(PluginRuntime.refuseEveryone(plugin, config));
     var profile = stub(PlayerProfile.class, method -> null);
     var event =
         new AsyncPlayerPreLoginEvent(

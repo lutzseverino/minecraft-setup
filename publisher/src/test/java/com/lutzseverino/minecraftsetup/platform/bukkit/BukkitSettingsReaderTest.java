@@ -7,17 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings;
-import com.lutzseverino.minecraftsetup.domain.GateMode;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 class BukkitSettingsReaderTest {
   private final MemoryConfiguration config = new MemoryConfiguration();
@@ -44,57 +39,16 @@ class BukkitSettingsReaderTest {
     assertInstanceOf(SetupPublisherSettings.MessageSettings.class, settings.messages());
   }
 
-  @ParameterizedTest
-  @CsvSource(
-      delimiter = '|',
-      quoteCharacter = '`',
-      value = {
-        "gate: {mode: enforce}                | true",
-        "gate: {mode: Enforce, authme: maybe} | true",
-        "gate: {mode: enforced}               | true",
-        "gate: {mode: 'off'}                  | false",
-        "gate: {mode: off}                    | false",
-        "gate: {mode: advisory}               | false",
-        "http: {enabled: true}                | false",
-        "gate: {mode: 'enforce', x: [}        | true",
-        "gate: {mode: enforced, x: [}         | true",
-        "gate: {mode: 'off', x: [}            | false",
-        "gate: {mode: enforce, x: !Closed y}  | true",
-        "gate: {mode: 'off', x: !Closed y}    | false",
-        "gate: {mode: advisory, x: [}         | false",
-        "gate: {mode: no}, x: [               | false",
-        "gate: {mode: ' enforce '}, x: [      | true",
-        "gate: {mode: 'off'}, x: [ # or enforce | false",
-        "gate: {mode: 'off' enforce}          | true",
-        "{gate: {mode: 'off'}, x: 'Server #2', gate.mode: enforce | true",
-        "{x: '<#ff0000>', gate: {mode: enforce}, y: [ | true",
-        "http: [                              | true",
-        "{gate: {mode: off}, gate.mode: enforce, x: [} | true",
-      })
-  void onlyAKnownOffOrAdvisoryModeKeepsAFailedServerOpen(
-      String yaml, boolean refuse, @TempDir Path root) throws Exception {
-    Files.writeString(root.resolve("config.yml"), yaml);
-    assertEquals(refuse, BukkitSettingsReader.mayEnforce(root));
-  }
-
   @Test
-  void unreadableConfigStartsWithDefaultsOnlyWhenItCannotEnforce(@TempDir Path root)
-      throws Exception {
-    config.set("messages.setup-required", "Setup {code}");
-    config.set("messages.setup-outdated", "Update {code}");
-    config.set("messages.service-unavailable", "Unavailable");
-    var file = root.resolve("config.yml");
-    assertFalse(BukkitSettingsReader.mayEnforce(root));
-    assertEquals(GateMode.OFF, BukkitSettingsReader.readAtStart(config, root).gate().mode());
-    Files.writeString(file, "gate:\n  mode: 'off'\nhttp: [");
-    assertEquals(GateMode.OFF, BukkitSettingsReader.readAtStart(config, root).gate().mode());
-    Files.writeString(file, "gate:\n  mode: enforce\nhttp: [");
-    assertThrows(
-        InvalidConfigurationException.class, () -> BukkitSettingsReader.readAtStart(config, root));
-    Files.delete(file);
-    Files.createDirectory(file);
-    assertTrue(BukkitSettingsReader.mayEnforce(root));
-    assertThrows(IOException.class, () -> BukkitSettingsReader.readAtStart(config, root));
+  void onlyOffAndAdvisoryNeverEnforce() {
+    for (Object mode : List.of("off", false, "advisory")) {
+      config.set("gate.mode", mode);
+      assertFalse(BukkitSettingsReader.mayEnforce(config));
+    }
+    for (Object mode : List.of("enforce", "Enforce", "enforced", "")) {
+      config.set("gate.mode", mode);
+      assertTrue(BukkitSettingsReader.mayEnforce(config));
+    }
   }
 
   @Test

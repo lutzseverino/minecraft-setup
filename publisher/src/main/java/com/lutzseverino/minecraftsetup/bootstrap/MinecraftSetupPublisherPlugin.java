@@ -9,6 +9,7 @@ import com.lutzseverino.minecraftsetup.platform.bukkit.SetupPublisherHost;
 import java.io.File;
 import java.util.Objects;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements SetupPublisherHost {
@@ -17,8 +18,10 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
 
   @Override
   public void onEnable() {
+    YamlConfiguration config = null;
     try {
       saveDefaultConfig();
+      config = PluginRuntime.loadConfig(this);
       codeFilter = ChallengeCodeFilter.install();
       PluginCommand command =
           Objects.requireNonNull(
@@ -26,13 +29,13 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
       SetupPublisherCommand executor = new SetupPublisherCommand(this);
       command.setExecutor(executor);
       command.setTabCompleter(executor);
-      SetupPublisherSettings settings =
-          BukkitSettingsReader.readAtStart(getConfig(), getDataFolder().toPath());
+      SetupPublisherSettings settings = BukkitSettingsReader.read(config, getDataFolder().toPath());
       if (settings.profileSources().isEmpty()) saveBundledManifestIfMissing();
       runtime = PluginRuntime.start(this, settings, null);
     } catch (Throwable failure) {
       getLogger().severe("Could not start Minecraft Setup Publisher: " + failure.getMessage());
-      if (!PluginRuntime.refuseEveryone(this)) getServer().getPluginManager().disablePlugin(this);
+      if (!PluginRuntime.refuseEveryone(this, config))
+        getServer().getPluginManager().disablePlugin(this);
     }
   }
 

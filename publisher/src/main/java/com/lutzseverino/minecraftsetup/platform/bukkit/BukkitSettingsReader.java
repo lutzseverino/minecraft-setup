@@ -1,30 +1,18 @@
 package com.lutzseverino.minecraftsetup.platform.bukkit;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 import com.lutzseverino.minecraftsetup.config.DurationParser;
 import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings;
 import com.lutzseverino.minecraftsetup.domain.FailurePolicy;
 import com.lutzseverino.minecraftsetup.domain.GateMode;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.configuration.file.YamlConfiguration;
 
 public final class BukkitSettingsReader {
-  private static final String CONFIG = "config.yml";
-  private static final Pattern MODE =
-      Pattern.compile("(?<![\\w-])mode[\"']?[ \\t]*:([^,}#\\r\\n]*)");
-  private static final Pattern OPEN =
-      Pattern.compile("(?i)[ \\t\"']*(off|false|no|advisory)[ \\t\"']*");
-
   private BukkitSettingsReader() {}
 
   public static SetupPublisherSettings read(ConfigurationSection config, Path dataDirectory) {
@@ -82,40 +70,11 @@ public final class BukkitSettingsReader {
             required(config, "messages.service-unavailable"));
   }
 
-  /**
-   * Bukkit replaces a config.yml it cannot read with the bundled defaults, which turn the gate off.
-   * That must not open a server that enforces the check.
-   */
-  public static SetupPublisherSettings readAtStart(ConfigurationSection config, Path dataDirectory)
-      throws IOException, InvalidConfigurationException {
+  /** False only when the mode is off or advisory. An invalid mode may have meant enforce. */
+  public static boolean mayEnforce(ConfigurationSection config) {
     try {
-      new YamlConfiguration().load(dataDirectory.resolve(CONFIG).toFile());
-    } catch (IOException | InvalidConfigurationException unreadable) {
-      if (mayEnforce(dataDirectory)) throw unreadable;
-    }
-    return read(config, dataDirectory);
-  }
-
-  /**
-   * False only when the mode is known to be off or advisory. Paper's own reading wins. If it cannot
-   * read the file, every mode still written there must say so, even in a comment. A missing file
-   * means the default, off.
-   */
-  public static boolean mayEnforce(Path dataDirectory) {
-    try {
-      var text = new String(Files.readAllBytes(dataDirectory.resolve(CONFIG)), UTF_8);
-      var config = new YamlConfiguration();
-      try {
-        config.loadFromString(text);
-      } catch (InvalidConfigurationException | RuntimeException malformed) {
-        var modes = MODE.matcher(text).results().toList();
-        return modes.isEmpty()
-            || !modes.stream().allMatch(mode -> OPEN.matcher(mode.group(1)).matches());
-      }
-      return gateMode(config.getString("gate.mode", "off")) == GateMode.ENFORCE;
-    } catch (NoSuchFileException missing) {
-      return false;
-    } catch (IOException | RuntimeException unknown) {
+      return gateMode(required(config, "gate.mode")) == GateMode.ENFORCE;
+    } catch (IllegalArgumentException invalid) {
       return true;
     }
   }

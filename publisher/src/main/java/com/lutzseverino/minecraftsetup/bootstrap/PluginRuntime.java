@@ -138,32 +138,39 @@ final class PluginRuntime implements AutoCloseable {
         : LoginMessageRenderer.miniMessage((SetupPublisherSettings.MessageSettings) messages);
   }
 
-  /** After a failed start, keeps players out unless the gate is known to be off or advisory. */
-  static boolean refuseEveryone(Plugin plugin) {
-    var directory = plugin.getDataFolder().toPath();
-    if (!BukkitSettingsReader.mayEnforce(directory)) return false;
-    var denied = LoginGateDecision.denied(GateOutcome.DENY_FAILURE, Optional.empty());
-    Component message;
-    try {
-      message =
-          renderer(BukkitSettingsReader.messages(plugin.getConfig(), directory))
-              .render(denied, Locale.ROOT);
-    } catch (Exception | LinkageError unusable) {
-      message = Component.text("The setup check is temporarily unavailable.");
+  /**
+   * After a failed start, keeps players out unless the gate is off or advisory. The configuration
+   * is null when it could not be read, so its mode is unknown.
+   */
+  static boolean refuseEveryone(Plugin plugin, YamlConfiguration config) {
+    if (config != null && !BukkitSettingsReader.mayEnforce(config)) return false;
+    Component message = Component.text("The setup check is temporarily unavailable.");
+    if (config != null) {
+      try {
+        var messages = BukkitSettingsReader.messages(config, plugin.getDataFolder().toPath());
+        var denied = LoginGateDecision.denied(GateOutcome.DENY_FAILURE, Optional.empty());
+        message = renderer(messages).render(denied, Locale.ROOT);
+      } catch (Exception | LinkageError unusable) {
+        // The refusal matters more than its configured text.
+      }
     }
     plugin.getServer().getPluginManager().registerEvents(new StartupRefusal(message), plugin);
     plugin.getLogger().severe("Nobody can join until you fix this and restart the server.");
     return true;
   }
 
-  PluginRuntime reload(Plugin plugin) throws Exception {
-    // Bukkit's reloadConfig logs malformed YAML and silently uses the bundled defaults.
-    var directory = plugin.getDataFolder().toPath();
+  static YamlConfiguration loadConfig(Plugin plugin) throws Exception {
+    // Bukkit's own loading logs malformed YAML and silently uses the bundled defaults.
     var config = new YamlConfiguration();
-    config.load(directory.resolve("config.yml").toFile());
+    config.load(plugin.getDataFolder().toPath().resolve("config.yml").toFile());
     var defaults = plugin.getConfig().getDefaults();
     if (defaults != null) config.setDefaults(defaults);
-    return start(plugin, BukkitSettingsReader.read(config, directory), this);
+    return config;
+  }
+
+  PluginRuntime reload(Plugin plugin) throws Exception {
+    var directory = plugin.getDataFolder().toPath();
+    return start(plugin, BukkitSettingsReader.read(loadConfig(plugin), directory), this);
   }
 
   SetupPublisherSettings settings() {
