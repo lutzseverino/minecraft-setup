@@ -115,9 +115,7 @@ export type SavedServerEntry = Readonly<{
 }>;
 
 export type ServerUpdateStatus =
-  | "new_setup"
-  | "up_to_date"
-  | "update_available";
+  "new_setup" | "up_to_date" | "update_available";
 
 export type ResolveServerManifestRequest = Readonly<{
   address: string;
@@ -180,10 +178,7 @@ export type SetupActionIntent = "add" | "update" | "remove" | "verify";
 export type SetupActionStatus = "ready" | "not_implemented";
 
 export type SetupActionTarget =
-  | "mods"
-  | "resourcepacks"
-  | "shaderpacks"
-  | "config";
+  "mods" | "resourcepacks" | "shaderpacks" | "config";
 
 export type SetupActionPreview = Readonly<{
   id: string;
