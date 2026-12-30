@@ -22,9 +22,14 @@ async function check(label, run) {
 
 function text(world, key, values = {}, locale) {
   const { catalog } = world;
-  const language =
-    catalog.localeResolution.clientLocalePrefixes[locale?.split("_")[0]] ??
-    catalog.localeResolution.otherwise;
+  const { clientLocalePrefixes, otherwise } = catalog.localeResolution;
+  const prefix = Object.keys(clientLocalePrefixes)
+    .filter((candidate) => locale?.toLowerCase().startsWith(candidate))
+    .sort((a, b) => b.length - a.length)[0];
+  // No client locale is known when a login is refused.
+  const language = locale
+    ? (clientLocalePrefixes[prefix] ?? otherwise)
+    : catalog.defaultLocale;
   return Object.entries(values).reduce(
     (result, [name, value]) => result.replaceAll(`{${name}}`, value),
     catalog.messages[key][language],

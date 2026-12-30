@@ -46,7 +46,17 @@ if (
 
 if (options.group) await runGroup(options.group);
 else {
-  // Groups share nothing but the read-only artifacts, so they run together.
+  // Fill the shared artifact cache once, before the groups read it together.
+  const cache = mkdtempSync(join(tmpdir(), "paper-admission-cache-"));
+  try {
+    await prepare(
+      cache,
+      { artifacts: options.artifacts },
+      AbortSignal.timeout(300000),
+    );
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
   const results = await Promise.all(
     Object.keys(groups).map(async (group) => {
       const child = spawn(
