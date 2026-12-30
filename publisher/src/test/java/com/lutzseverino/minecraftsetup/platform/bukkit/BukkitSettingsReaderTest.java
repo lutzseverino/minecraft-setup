@@ -61,6 +61,7 @@ class BukkitSettingsReaderTest {
         "gate: {mode: 'off', x: [}            | false",
         "gate: {mode: advisory, x: [}         | false",
         "http: [ # mode: enforce              | false",
+        "{gate: {mode: off}, gate.mode: enforce, x: [} | true",
       })
   void onlyAKnownOffOrAdvisoryModeKeepsAFailedServerOpen(
       String yaml, boolean refuse, @TempDir Path root) throws Exception {

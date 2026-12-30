@@ -151,6 +151,20 @@ class PluginRuntimeTest {
   }
 
   @Test
+  void messagesMiniMessageCannotParseStillRefuse() throws Exception {
+    config.set("messages.setup-required", "\u00a7cSetup {code}");
+    config.set("messages.service-unavailable", "\u00a7cClosed");
+    reload();
+    UUID player = UUID.randomUUID();
+    String code = challenge(player);
+    Files.writeString(root.resolve("state"), "not a directory");
+    assertEquals(503, redeem(port, code));
+    var event = login(player);
+    assertEquals(PlayerLoginEvent.Result.KICK_OTHER, event.getResult());
+    assertEquals("\u00a7cClosed", plain(event.kickMessage()));
+  }
+
+  @Test
   void failedStartRefusesEveryoneOnlyWhileEnforcing() throws Exception {
     for (String mode : List.of("off", "advisory")) {
       config.set("gate.mode", mode);

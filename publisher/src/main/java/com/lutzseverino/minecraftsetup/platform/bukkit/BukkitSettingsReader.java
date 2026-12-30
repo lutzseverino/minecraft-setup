@@ -21,7 +21,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public final class BukkitSettingsReader {
   private static final String CONFIG = "config.yml";
   private static final Pattern MODE =
-      Pattern.compile("(?m)^[^#\\n]*?\\bmode[\"']?[ \\t]*:[ \\t]*[\"']?([\\w-]*)");
+      Pattern.compile("\\bmode[\"']?[ \\t]*:[ \\t]*[\"']?([\\w-]*)");
 
   private BukkitSettingsReader() {}
 
@@ -104,8 +104,13 @@ public final class BukkitSettingsReader {
         config.loadFromString(text);
         mode = config.getString("gate.mode", mode);
       } catch (InvalidConfigurationException malformed) {
-        var written = MODE.matcher(text);
-        if (written.find()) mode = written.group(1);
+        var written =
+            MODE.matcher(text.replaceAll("#.*", ""))
+                .results()
+                .map(match -> match.group(1))
+                .toList();
+        if (written.stream().anyMatch("enforce"::equalsIgnoreCase)) return true;
+        if (!written.isEmpty()) mode = written.get(0);
       }
       return gateMode(mode) == GateMode.ENFORCE;
     } catch (NoSuchFileException missing) {

@@ -54,7 +54,13 @@ public interface LoginMessageRenderer {
                 throw new IllegalArgumentException("Login decision has no player-facing message");
           };
       String code = decision.challengeCode().map(value -> value.displayValue()).orElse("");
-      return renderTemplate(template, code);
+      try {
+        return renderTemplate(template, code);
+      } catch (RuntimeException invalid) {
+        // An exception here would admit the player this message is meant to refuse.
+        if (decision.outcome().denied()) return Component.text(template.replace("{code}", code));
+        throw invalid;
+      }
     };
   }
 
