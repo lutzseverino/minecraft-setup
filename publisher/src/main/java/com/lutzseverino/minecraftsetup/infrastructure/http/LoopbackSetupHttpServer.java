@@ -18,16 +18,21 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class LoopbackSetupHttpServer implements AutoCloseable {
-  public static final String MANIFEST_PATH = "/.well-known/minecraft-setup-manager/manifest.json";
-  public static final String ATTESTATION_PATH = "/.well-known/minecraft-setup-manager/attestations";
+  private static final String BASE = "/.well-known/minecraft-setup-manager/";
+  public static final String MANIFEST_PATH = BASE + "manifest.json";
+  public static final String ATTESTATION_PATH = BASE + "attestations";
   private static final int MAX_REQUEST_BYTES = 16 * 1024;
   private static final ObjectMapper JSON =
       new ObjectMapper().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -35,9 +40,12 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
   private final HttpServer server;
   private final ExecutorService executor;
   private final ManifestSnapshotProvider manifests;
-  private final AttestationService attestations;
-  private final FailedAttemptRateLimiter rateLimiter;
-  private final boolean trustForwardedFor;
+  private volatile Endpoint endpoint;
+
+  private record Endpoint(
+      AttestationService attestations,
+      boolean trustForwardedFor,
+      FailedAttemptRateLimiter rateLimiter) {}
 
   public LoopbackSetupHttpServer(
       String bindAddress,
@@ -47,14 +55,17 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
       AttestationService attestations,
       Clock clock)
       throws IOException {
+    this(bindAddress, port, manifests);
+    activate(attestations, trustForwardedFor, clock);
+  }
+
+  public LoopbackSetupHttpServer(String bindAddress, int port, ManifestSnapshotProvider manifests)
+      throws IOException {
     InetAddress address = InetAddress.getByName(bindAddress);
     if (!address.isLoopbackAddress()) {
       throw new IllegalArgumentException("The built-in HTTP adapter must bind to loopback");
     }
     this.manifests = Objects.requireNonNull(manifests, "manifests");
-    this.attestations = Objects.requireNonNull(attestations, "attestations");
-    this.trustForwardedFor = trustForwardedFor;
-    this.rateLimiter = new FailedAttemptRateLimiter(clock, 120, Duration.ofMinutes(1), 4096);
     this.server = HttpServer.create(new InetSocketAddress(address, port), 16);
     this.executor =
         Executors.newFixedThreadPool(
@@ -65,8 +76,31 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
               return thread;
             });
     server.setExecutor(executor);
-    server.createContext(MANIFEST_PATH, this::handleManifest);
+    server.createContext(BASE, this::handleManifest);
     server.createContext(ATTESTATION_PATH, this::handleAttestation);
+  }
+
+  public boolean isBoundTo(String bindAddress, int port) throws IOException {
+    return port == port()
+        && server.getAddress().getAddress().equals(InetAddress.getByName(bindAddress));
+  }
+
+  public void activate(AttestationService attestations, boolean trustForwardedFor, Clock clock) {
+    replaceEndpoint(
+        new Endpoint(
+            attestations,
+            trustForwardedFor,
+            new FailedAttemptRateLimiter(clock, 120, Duration.ofMinutes(1), 4096)));
+  }
+
+  public void deactivate() {
+    replaceEndpoint(null);
+  }
+
+  private void replaceEndpoint(Endpoint next) {
+    var previous = endpoint;
+    endpoint = next;
+    if (previous != null) previous.attestations().close();
   }
 
   public void start() {
@@ -79,24 +113,50 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
 
   @Override
   public void close() {
+    deactivate();
     server.stop(1);
     executor.shutdownNow();
   }
 
   private void handleManifest(HttpExchange exchange) throws IOException {
     try (exchange) {
-      if (!"GET".equals(exchange.getRequestMethod())) {
-        sendProblem(exchange, 405, "method_not_allowed", "Use GET for this endpoint");
+      if (endpoint == null) {
+        exchange.sendResponseHeaders(503, -1);
         return;
       }
-      ManifestSnapshot snapshot;
+      String path = exchange.getRequestURI().getRawPath();
+      if (!path.startsWith(BASE)) {
+        exchange.sendResponseHeaders(404, -1);
+        return;
+      }
+      byte[] body;
+      String validator;
       try {
-        snapshot = manifests.current();
+        var generation = manifests.current();
+        if (path.equals(BASE + "profiles.json") && generation.index().isPresent()) {
+          body = generation.index().get().getBytes(StandardCharsets.UTF_8);
+          validator = digest(body);
+        } else {
+          ManifestSnapshot snapshot =
+              path.equals(MANIFEST_PATH)
+                  ? generation.defaultManifest()
+                  : manifests.document(path.substring(BASE.length())).orElse(null);
+          if (snapshot == null) {
+            exchange.sendResponseHeaders(404, -1);
+            return;
+          }
+          body = snapshot.publishedBytes();
+          validator = snapshot.fingerprint().value();
+        }
       } catch (ManifestUnavailableException exception) {
         sendProblem(exchange, 503, "manifest_unavailable", "The setup manifest is unavailable");
         return;
       }
-      String etag = "\"" + snapshot.fingerprint().value() + "\"";
+      if (!"GET".equals(exchange.getRequestMethod())) {
+        sendProblem(exchange, 405, "method_not_allowed", "Use GET for this endpoint");
+        return;
+      }
+      String etag = "\"" + validator + "\"";
       if (etag.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
         exchange.getResponseHeaders().set("ETag", etag);
         exchange.sendResponseHeaders(304, -1);
@@ -105,17 +165,35 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
       exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
       exchange.getResponseHeaders().set("Cache-Control", "no-cache");
       exchange.getResponseHeaders().set("ETag", etag);
-      send(exchange, 200, snapshot.publishedBytes());
+      send(exchange, 200, body);
+    }
+  }
+
+  private static String digest(byte[] bytes) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    } catch (NoSuchAlgorithmException exception) {
+      throw new IllegalStateException(exception);
     }
   }
 
   private void handleAttestation(HttpExchange exchange) throws IOException {
     try (exchange) {
+      if (!ATTESTATION_PATH.equals(exchange.getRequestURI().getRawPath())) {
+        exchange.sendResponseHeaders(404, -1);
+        return;
+      }
       if (!"POST".equals(exchange.getRequestMethod())) {
         sendProblem(exchange, 405, "method_not_allowed", "Use POST for this endpoint");
         return;
       }
-      String clientKey = clientKey(exchange);
+      var active = endpoint;
+      if (active == null) {
+        exchange.sendResponseHeaders(503, -1);
+        return;
+      }
+      var rateLimiter = active.rateLimiter();
+      String clientKey = clientKey(exchange, active.trustForwardedFor());
       if (!rateLimiter.permitsAttempt(clientKey)) {
         sendProblem(exchange, 429, "rate_limited", "Too many setup code attempts");
         return;
@@ -147,7 +225,7 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
         return;
       }
 
-      AttestationResult result = attestations.redeem(request);
+      AttestationResult result = active.attestations().redeem(request);
       if (result.acceptedFingerprint().isPresent()) {
         sendJson(
             exchange,
@@ -191,7 +269,7 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
                 "code", code)));
   }
 
-  private String clientKey(HttpExchange exchange) {
+  private static String clientKey(HttpExchange exchange, boolean trustForwardedFor) {
     String remote = exchange.getRemoteAddress().getAddress().getHostAddress();
     if (!trustForwardedFor || !exchange.getRemoteAddress().getAddress().isLoopbackAddress()) {
       return remote;

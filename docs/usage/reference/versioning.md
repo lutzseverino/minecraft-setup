@@ -11,8 +11,10 @@ requires a new schema version rather than a silent additive edit.
 Patch releases may clarify prose, improve fixtures, or fix tooling without
 changing which manifests are valid. A minor protocol release may add an
 independent optional exchange, tooling, or non-normative guidance while
-preserving all v1 manifest validation and fingerprinting. Published tags and
-fixture expectations are immutable.
+preserving all v1 manifest validation and fingerprinting. A minor release may
+also correct an imprecise existing rule if the wire format and fingerprints
+stay the same and the changelog lists the affected inputs. Published tags
+and fixture expectations are immutable.
 
 `manifestVersion` belongs to an individual server manifest. It is a restricted
 opaque revision token, compared only for equality, and must change for every

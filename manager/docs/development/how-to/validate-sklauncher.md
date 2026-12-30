@@ -7,7 +7,9 @@ The validation uses an ephemeral Linux virtual machine as its security boundary.
 Inside the VM, a hardened container runs the checksum-pinned SKlauncher JAR in
 demo mode against a disposable working directory. A feature-gated probe calls
 the production SKlauncher adapter before and after the launcher reloads that
-directory.
+directory. The probe creates a synthetic version entry for Minecraft 26.3
+with Fabric 0.20.1. Expect `fabric-loader-0.20.1-26.3` in both probe reports.
+This checks profile persistence without launching the game.
 
 ## Steps
 

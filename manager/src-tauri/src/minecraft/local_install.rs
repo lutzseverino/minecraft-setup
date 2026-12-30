@@ -51,7 +51,7 @@ pub fn prepare_local_install(
     plan: &InstallPlan,
     manifest: &SetupManifest,
 ) -> Result<LocalInstallResult, String> {
-    let game_dir = game_directory_path(plan)?;
+    let game_dir = game_directory_path(&plan.server_id, &plan.game_directory_name)?;
     let mods_dir = game_dir.join("mods");
     let resourcepacks_dir = game_dir.join("resourcepacks");
     let shaderpacks_dir = game_dir.join("shaderpacks");
@@ -162,7 +162,7 @@ pub fn validate_local_install(
     plan: &InstallPlan,
     manifest: &SetupManifest,
 ) -> Result<LocalValidationResult, String> {
-    let game_dir = game_directory_path(plan)?;
+    let game_dir = game_directory_path(&plan.server_id, &plan.game_directory_name)?;
     let receipt_path = game_dir.join(RECEIPT_FILE_NAME);
 
     let receipt_exists = receipt_path.is_file();
@@ -240,21 +240,17 @@ pub fn export_install_report() -> Result<crate::commands::DiagnosticBundle, Stri
     })
 }
 
-fn game_directory_path(plan: &InstallPlan) -> Result<PathBuf, String> {
+pub fn game_directory_path(server_id: &str, game_directory_name: &str) -> Result<PathBuf, String> {
     let root = paths::app_support_dir(APP_SUPPORT_NAME)?;
     crate::system::path_safety::reject_symlink(&root, "app data folder")?;
     let instances =
         crate::system::path_safety::safe_child_path(&root, "instances", "instances folder")?;
     let server_root = crate::system::path_safety::safe_child_path(
         &instances,
-        &instance_directory_name(&plan.server_id),
+        &instance_directory_name(server_id),
         "server instance folder",
     )?;
-    crate::system::path_safety::safe_child_path(
-        &server_root,
-        &plan.game_directory_name,
-        "game folder",
-    )
+    crate::system::path_safety::safe_child_path(&server_root, game_directory_name, "game folder")
 }
 
 fn instance_directory_name(server_id: &str) -> String {

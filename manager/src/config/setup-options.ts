@@ -23,6 +23,11 @@ export const wizardSteps = [
   { id: "done", labelKey: "steps.done" },
 ] satisfies Array<{ id: WizardStepId; labelKey: string }>;
 
+export const manualSteps = [
+  ...wizardSteps.slice(0, 3),
+  { id: "manual", labelKey: "steps.validate" },
+] satisfies Array<{ id: WizardStepId; labelKey: string }>;
+
 export const launcherOptions = {
   official: {
     Icon: BlocksIcon,
@@ -62,8 +67,8 @@ export const fallbackDetections = [
   {
     kind: "manual",
     status: "manual",
-    setupSupported: false,
-    detail: "Manual setup is not available yet.",
+    setupSupported: true,
+    detail: "Check an existing game folder.",
     confidence: 1,
   },
 ] satisfies LauncherDetection[];

@@ -16,12 +16,8 @@ import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 import java.io.IOException;
-import java.net.Inet4Address;
-import java.net.Inet6Address;
-import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,25 +41,32 @@ public final class ProtocolManifestReader {
           JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build());
 
   private final Path source;
-  private final JsonSchema schema;
+  private static final JsonSchema SCHEMA = schema("manifest");
 
   public ProtocolManifestReader(Path source) {
     this.source = source.toAbsolutePath().normalize();
+  }
+
+  static JsonSchema schema(String name) {
     JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
     java.io.InputStream schemaStream =
         ProtocolManifestReader.class.getResourceAsStream(
-            "/protocol/schema/v1/manifest.schema.json");
+            "/protocol/schema/v1/" + name + ".schema.json");
     if (schemaStream == null) {
       throw new IllegalStateException("Bundled protocol v1 schema is missing");
     }
     try (schemaStream) {
-      this.schema = factory.getSchema(schemaStream);
+      return factory.getSchema(schemaStream);
     } catch (IOException exception) {
       throw new IllegalStateException("Bundled protocol v1 schema is invalid", exception);
     }
   }
 
   public ManifestSnapshot read() throws ManifestUnavailableException {
+    return read(false);
+  }
+
+  ManifestSnapshot read(boolean canonicalOutput) throws ManifestUnavailableException {
     byte[] bytes;
     try {
       long size = Files.size(source);
@@ -75,6 +78,11 @@ public final class ProtocolManifestReader {
       throw new ManifestUnavailableException("Could not read manifest " + source, exception);
     }
 
+    return validate(bytes, canonicalOutput);
+  }
+
+  private static ManifestSnapshot validate(byte[] bytes, boolean canonicalOutput)
+      throws ManifestUnavailableException {
     JsonNode root;
     try {
       root = JSON.readTree(bytes);
@@ -85,6 +93,24 @@ public final class ProtocolManifestReader {
       throw new ManifestUnavailableException("Manifest is empty");
     }
 
+    validateSchema(root, SCHEMA, "Manifest");
+    validatePortableFileName(root.path("install").path("gameDirectoryName").asText());
+    Set<ProfileId> profiles = readProfiles(root);
+    validateResources(root, profiles);
+    byte[] canonical = canonicalBytes(root);
+    var fingerprint = fingerprint(canonical);
+    if (canonicalOutput) {
+      if (canonical.length > MAX_MANIFEST_BYTES
+          || !fingerprint.equals(validate(canonical, false).fingerprint())) {
+        throw new ManifestUnavailableException(
+            "Canonical manifest exceeds the size limit or changed fingerprint");
+      }
+    }
+    return new ManifestSnapshot(fingerprint, profiles, canonicalOutput ? canonical : bytes);
+  }
+
+  static void validateSchema(JsonNode root, JsonSchema schema, String label)
+      throws ManifestUnavailableException {
     Set<ValidationMessage> errors =
         schema.validate(
             root.toString(),
@@ -94,15 +120,10 @@ public final class ProtocolManifestReader {
     if (!errors.isEmpty()) {
       String detail =
           errors.stream().map(ValidationMessage::getMessage).sorted().findFirst().orElse("invalid");
-      throw new ManifestUnavailableException("Manifest does not match protocol v1: " + detail);
+      throw new ManifestUnavailableException(label + " does not match protocol v1: " + detail);
     }
 
     validateNoNullsAndNfc(root, "$");
-    validatePortableFileName(root.path("install").path("gameDirectoryName").asText());
-    Set<ProfileId> profiles = readProfiles(root);
-    validateResources(root, profiles);
-    ManifestFingerprint fingerprint = fingerprint(root);
-    return new ManifestSnapshot(fingerprint, profiles, bytes);
   }
 
   private static Set<ProfileId> readProfiles(JsonNode root) throws ManifestUnavailableException {
@@ -179,59 +200,17 @@ public final class ProtocolManifestReader {
   private static void validatePublicHttpsUrl(String value) throws ManifestUnavailableException {
     try {
       URI uri = new URI(value);
-      String host = uri.getHost();
-      if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || uri.getUserInfo() != null) {
-        throw new ManifestUnavailableException(
-            "Direct resources must use public HTTPS without credentials");
-      }
-      String normalizedHost = host.toLowerCase(Locale.ROOT);
-      if (isExplicitlyNonPublicHost(normalizedHost)) {
+      // The schema URI format already checks ASCII, escapes and query syntax.
+      // java.net.URI additionally permits raw brackets in fragments.
+      String fragment = uri.getRawFragment();
+      if (!"https".equals(uri.getScheme())
+          || (fragment != null && (fragment.contains("[") || fragment.contains("]")))
+          || !PublicAddress.accepts(uri.getRawAuthority())) {
         throw new ManifestUnavailableException("Direct resource URL is not public HTTPS");
       }
     } catch (URISyntaxException exception) {
       throw new ManifestUnavailableException("Direct resource URL is invalid", exception);
     }
-  }
-
-  private static boolean isExplicitlyNonPublicHost(String host) {
-    String normalized = host.replace("[", "").replace("]", "");
-    if (normalized.equals("localhost")
-        || normalized.endsWith(".localhost")
-        || normalized.endsWith(".local")) {
-      return true;
-    }
-    if (!normalized.contains(":") && !normalized.matches("[0-9.]+")) {
-      return false;
-    }
-    try {
-      return isNonPublicAddress(InetAddress.getByName(normalized));
-    } catch (UnknownHostException exception) {
-      return true;
-    }
-  }
-
-  private static boolean isNonPublicAddress(InetAddress address) {
-    if (address.isAnyLocalAddress()
-        || address.isLoopbackAddress()
-        || address.isLinkLocalAddress()
-        || address.isSiteLocalAddress()
-        || address.isMulticastAddress()) {
-      return true;
-    }
-    byte[] bytes = address.getAddress();
-    if (address instanceof Inet4Address) {
-      int first = Byte.toUnsignedInt(bytes[0]);
-      int second = Byte.toUnsignedInt(bytes[1]);
-      int third = Byte.toUnsignedInt(bytes[2]);
-      return first == 0
-          || (first == 100 && second >= 64 && second <= 127)
-          || (first == 192 && second == 0)
-          || (first == 198 && (second == 18 || second == 19))
-          || (first == 198 && second == 51 && third == 100)
-          || (first == 203 && second == 0 && third == 113)
-          || first >= 224;
-    }
-    return address instanceof Inet6Address && (Byte.toUnsignedInt(bytes[0]) & 0xfe) == 0xfc;
   }
 
   private static void validateNoNullsAndNfc(JsonNode node, String path)
@@ -258,8 +237,7 @@ public final class ProtocolManifestReader {
     }
   }
 
-  private static ManifestFingerprint fingerprint(JsonNode source)
-      throws ManifestUnavailableException {
+  private static byte[] canonicalBytes(JsonNode source) throws ManifestUnavailableException {
     JsonNode normalized = source.deepCopy();
     for (JsonNode profile : normalized.path("profiles")) {
       ObjectNode object = (ObjectNode) profile;
@@ -284,10 +262,18 @@ public final class ProtocolManifestReader {
     }
 
     try {
-      byte[] canonical = new JsonCanonicalizer(normalized.toString()).getEncodedUTF8();
+      return new JsonCanonicalizer(normalized.toString()).getEncodedUTF8();
+    } catch (IOException exception) {
+      throw new ManifestUnavailableException("Could not normalize manifest", exception);
+    }
+  }
+
+  private static ManifestFingerprint fingerprint(byte[] canonical)
+      throws ManifestUnavailableException {
+    try {
       byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical);
       return new ManifestFingerprint("msm-v1-sha256:" + java.util.HexFormat.of().formatHex(digest));
-    } catch (IOException | NoSuchAlgorithmException exception) {
+    } catch (NoSuchAlgorithmException exception) {
       throw new ManifestUnavailableException("Could not fingerprint manifest", exception);
     }
   }

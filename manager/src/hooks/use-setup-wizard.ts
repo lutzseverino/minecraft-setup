@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 
 import { fallbackDetections } from "@/config/setup-options";
 import {
+  checkManualInstallation,
   detectLaunchers,
   exportDiagnostics,
   getInstallPlan,
   listSavedServers,
   redeemSetupAttestation,
   resolveServerManifest,
+  selectManualProfile,
   startInstall,
   validateInstallation,
 } from "@/lib/tauri";
@@ -18,9 +20,11 @@ import type {
   InstallProgress,
   LauncherDetection,
   LauncherKind,
+  ManualCheck,
   PerformanceProfileId,
   ResolvedServerManifest,
   SavedServerEntry,
+  ValidationCheck,
   ValidationResult,
   WizardStepId,
 } from "@/lib/types";
@@ -55,14 +59,21 @@ export function useSetupWizard() {
     useState<ValidationResult | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticBundle | null>(null);
 
+  const [manualResult, setManualResult] = useState<
+    (ManualCheck & { receipt?: ValidationCheck }) | null
+  >(null);
+  const selected = resolvedServer?.documents.find((doc) =>
+    doc.manifest.profiles.some((item) => item.id === profile),
+  );
+
   const installRequest = useMemo(
     () => ({
       serverId: resolvedServer?.server.id ?? "",
-      manifestFingerprint: resolvedServer?.manifestFingerprint ?? "",
+      manifestFingerprint: selected?.manifestFingerprint ?? "",
       launcher,
       profile,
     }),
-    [launcher, profile, resolvedServer],
+    [launcher, profile, resolvedServer, selected],
   );
 
   const refreshSavedServers = useCallback(async () => {
@@ -114,6 +125,7 @@ export function useSetupWizard() {
   }, [refreshDetections, step]);
 
   function clearWork() {
+    setManualResult(null);
     setPlan(null);
     setPlanError(null);
     setInstallProgress(null);
@@ -144,16 +156,10 @@ export function useSetupWizard() {
 
     try {
       const nextResolvedServer = await resolveServerManifest({ address });
-      const savedProfile = nextResolvedServer.server.selectedProfile;
-      const nextProfile = nextResolvedServer.manifest.profiles.some(
-        (item) => item.id === savedProfile,
-      )
-        ? savedProfile
-        : (nextResolvedServer.manifest.profiles[0]?.id ?? "");
       setResolvedServer(nextResolvedServer);
       setServerAddress(nextResolvedServer.server.address);
       setLauncher(nextResolvedServer.server.selectedLauncher);
-      setProfile(nextProfile);
+      setProfile(nextResolvedServer.server.selectedProfile);
       await refreshSavedServers();
     } catch (error) {
       setResolveError(errorMessage(error));
@@ -163,16 +169,19 @@ export function useSetupWizard() {
   }
 
   async function buildPlan() {
-    if (!resolvedServer || !profile) {
+    if (!selected || !profile) {
       setPlanError(t("profile.missingSelection"));
       return;
     }
 
+    clearWork();
     setIsBuildingPlan(true);
-    setPlanError(null);
-    setInstallProgress(null);
-    setValidationResult(null);
     try {
+      if (launcher === "manual") {
+        await selectManualProfile(installRequest);
+        setStep("manual");
+        return;
+      }
       const nextPlan = await getInstallPlan(installRequest);
       setPlan(nextPlan);
       setStep("install");
@@ -207,6 +216,54 @@ export function useSetupWizard() {
     }
   }
 
+  async function checkIn(gameDir?: string): Promise<ValidationCheck> {
+    const check = {
+      id: "setup_attestation",
+      label: t("diagnostics.checks.setup_attestation.label"),
+    };
+    try {
+      await redeemSetupAttestation({
+        ...installRequest,
+        challenge: setupCode,
+        gameDir,
+      });
+      return {
+        ...check,
+        status: "pass",
+        detail: t("diagnostics.checks.setup_attestation.detail", {
+          server: selected?.manifest.displayName,
+        }),
+      };
+    } catch (error) {
+      const problem = error as { code?: string; message?: string } | null;
+      const detail =
+        problem?.code === "challenge_expired"
+          ? t("diagnostics.checks.setup_attestation.expired")
+          : t("diagnostics.checks.setup_attestation.failed", {
+              message: problem?.message ?? errorMessage(error),
+            });
+      return { ...check, status: "fail", detail };
+    }
+  }
+
+  async function runManualCheck(gameDir: string) {
+    if (isValidating || !gameDir.trim() || launcher !== "manual") return;
+    setIsValidating(true);
+    clearWork();
+    try {
+      const result = await checkManualInstallation(installRequest, gameDir);
+      const receipt =
+        result.mismatched.length === 0 && setupCode.trim()
+          ? await checkIn(gameDir)
+          : undefined;
+      setManualResult({ ...result, receipt });
+    } catch (error) {
+      setPlanError(errorMessage(error));
+    } finally {
+      setIsValidating(false);
+    }
+  }
+
   async function runValidation() {
     if (installProgress?.phase !== "complete" || isValidating) {
       return;
@@ -215,40 +272,12 @@ export function useSetupWizard() {
     setIsValidating(true);
     try {
       const result = await validateInstallation(installRequest);
-      if (result.overall !== "fail" && setupCode.trim()) {
-        try {
-          await redeemSetupAttestation({
-            ...installRequest,
-            challenge: setupCode,
-          });
-          setValidationResult({
-            overall: result.overall,
-            checks: [
-              ...result.checks,
-              {
-                id: "setup_attestation",
-                label: t("diagnostics.checks.setup_attestation.label"),
-                detail: t("diagnostics.checks.setup_attestation.detail"),
-                status: "pass",
-              },
-            ],
-          });
-        } catch (error) {
-          setValidationResult({
-            overall: "fail",
-            checks: [
-              ...result.checks,
-              {
-                id: "setup_attestation",
-                label: t("diagnostics.checks.setup_attestation.label"),
-                detail: t("diagnostics.checks.setup_attestation.failed", {
-                  message: errorMessage(error),
-                }),
-                status: "fail",
-              },
-            ],
-          });
-        }
+      if (result.overall === "pass" && setupCode.trim()) {
+        const receipt = await checkIn();
+        setValidationResult({
+          overall: receipt.status,
+          checks: [...result.checks, receipt],
+        });
       } else {
         setValidationResult(result);
       }
@@ -308,6 +337,10 @@ export function useSetupWizard() {
     isValidating,
     launcher,
     launcherError,
+    manualResult,
+    runManualCheck,
+    manifest: selected?.manifest,
+    clearWork,
     plan,
     planError,
     profile,

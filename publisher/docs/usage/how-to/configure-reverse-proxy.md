@@ -8,10 +8,11 @@ certificates and public ports remain owned by the web server, not Paper.
 1. Set `http.enabled: true` and keep `http.bind-address: 127.0.0.1`.
 2. Choose an unused loopback port, such as `8765`.
 3. Restart the plugin.
-4. Proxy both paths to that loopback listener:
-   `/.well-known/minecraft-setup-manager/manifest.json` and
-   `/.well-known/minecraft-setup-manager/attestations`.
-5. Allow only `GET` on the manifest path and `POST` on the attestation path.
+4. Under `/.well-known/minecraft-setup-manager/`, proxy GET requests for
+   `manifest.json`, `profiles.json` and `manifests/<64 lowercase hex digits>.json`.
+   Preserve ETag revalidation and the index 404 in single mode.
+5. Proxy POST only to `/.well-known/minecraft-setup-manager/attestations` on
+   the same HTTPS origin. Keep the original paths.
 6. Overwrite `X-Forwarded-For` with the connecting client address; never append
    an untrusted incoming value.
 7. Set `http.trust-forwarded-for: true` after that header behavior is verified.

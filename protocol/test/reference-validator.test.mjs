@@ -73,3 +73,64 @@ function manifest() {
     resources: [],
   };
 }
+
+test("local development permits only literal loopback as an exception", () => {
+  const value = manifest();
+  const source = { kind: "direct", url: "" };
+  value.resources.push({
+    id: "options",
+    name: "Options",
+    resourceType: "config",
+    target: "config",
+    fileName: "options.json",
+    source,
+    hashes: { sha256: "0".repeat(64) },
+  });
+  const development = { allowLocalDevelopment: true };
+  for (const host of ["localhost", "Dev.Localhost.", "127.42.0.1", "[::1]"]) {
+    for (const scheme of ["http", "https"]) {
+      source.url = `${scheme}://${host}:8080/x`;
+      assert.equal(validate(value).valid, false, source.url);
+      assert.equal(validate(value, development).valid, true, source.url);
+    }
+  }
+  for (const url of [
+    "https://10.0.0.1/x",
+    "http://server.local/x",
+    "https://[fc00::1]/x",
+    "http://8.8.8.8/x",
+    "https://127.1/x",
+    "https://user@localhost/x",
+    "https://[::ffff:127.0.0.1]/x",
+  ]) {
+    source.url = url;
+    assert.equal(validate(value, development).valid, false, url);
+  }
+});
+
+test("shared direct URL verdicts and fingerprints", async () => {
+  const fixture = async (path) =>
+    JSON.parse(
+      await readFile(
+        new URL(`../fixtures/v1/${path}`, import.meta.url),
+        "utf8",
+      ),
+    );
+  const value = await fixture("valid/address-fcdn.example.com.json");
+  const { valid, localOnly, invalid } = await fixture("direct-urls.json");
+  function check(url, remote, local) {
+    value.resources[0].source.url = url;
+    assert.equal(validate(value).valid, remote, url);
+    assert.equal(
+      validate(value, { allowLocalDevelopment: true }).valid,
+      local,
+      url,
+    );
+  }
+  for (const { url, fingerprint } of valid) {
+    check(url, true, true);
+    assert.equal(fingerprintManifest(value), fingerprint, url);
+  }
+  for (const url of localOnly) check(url, false, true);
+  for (const url of invalid) check(url, false, false);
+});

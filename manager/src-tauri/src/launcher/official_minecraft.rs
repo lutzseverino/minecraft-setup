@@ -82,7 +82,7 @@ pub fn validate_base_prerequisites(plan: &InstallPlan) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::env;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
@@ -97,6 +97,52 @@ mod tests {
     use crate::minecraft::version;
 
     static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    pub(crate) fn with_test_home(name: &str, run: impl FnOnce(&Path)) {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let home = test_home(name);
+        let _environment = TestEnvironment::new(&home);
+        run(&home);
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn both_adapters_round_trip_minecraft_26_3_with_fabric_0_20_1() {
+        use crate::launcher::{ensure_profile, validate_profile};
+        use std::fs;
+        with_test_home("fabric-26-3", |home| {
+            let minecraft = paths::default_minecraft_dir().unwrap();
+            fs::create_dir_all(minecraft.join("sklauncher")).unwrap();
+            let store = paths::minecraft_launcher_profiles_file().unwrap();
+            fs::write(&store, r#"{"profiles":{},"version":6}"#).unwrap();
+            let id = "fabric-loader-0.20.1-26.3";
+            let version = paths::minecraft_version_file(id).unwrap();
+            fs::create_dir_all(version.parent().unwrap()).unwrap();
+            fs::write(version, "{}").unwrap();
+            let game = home.join("game");
+            for launcher in [LauncherKind::Official, LauncherKind::Sklauncher] {
+                let plan = InstallPlan {
+                    launcher,
+                    minecraft_version: "26.3".into(),
+                    loader_version: Some("0.20.1".into()),
+                    ..install_plan()
+                };
+                let written = ensure_profile(&plan, &game).unwrap();
+                assert_eq!(
+                    read_json(&store)["profiles"][&written.profile_id]["lastVersionId"],
+                    id
+                );
+                let checked = validate_profile(&plan, &game).unwrap();
+                assert!(
+                    checked.version_exists && checked.version_matches && checked.game_dir_matches
+                );
+                assert!(matches!(
+                    ensure_profile(&plan, &game).unwrap().action,
+                    LauncherProfileAction::Unchanged
+                ));
+            }
+        });
+    }
 
     #[test]
     fn rejects_unfamiliar_launcher_profile_container_shapes() {

@@ -23,7 +23,14 @@ provide Apple notarization, Windows publisher identity, or a malware review.
 
 ## Key Concepts
 
-- Each server receives an isolated, app-managed game directory.
+- Automated setup uses an isolated, app-managed game directory per server.
+- Manual checks read only the chosen profile’s files and list unmanaged files
+  directly in its target folders. They grant no ownership, write no receipt
+  and record no installation. They do not verify the installed game or loader.
+- Only a missing index (HTTP 404) permits legacy discovery. The manager checks
+  every linked document before offering any profile and rejects mixed server IDs.
+- Both setup routes repeat validation before sending a setup code. Neither
+  the route nor the local path or file list is sent to the server.
 - Existing files are replaced or removed only when the app can prove ownership
   of the recorded version.
 - User-modified and unowned files are preserved.

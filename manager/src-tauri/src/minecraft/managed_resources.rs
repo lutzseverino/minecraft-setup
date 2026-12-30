@@ -407,7 +407,7 @@ fn file_matches_hashes(path: &Path, hashes: &ManifestResourceHashes) -> Result<b
     Ok(checked)
 }
 
-fn file_digest<D>(path: &Path) -> Result<String, String>
+pub(super) fn file_digest<D>(path: &Path) -> Result<String, String>
 where
     D: Digest + Default,
 {
@@ -481,7 +481,7 @@ fn is_safe_file_name(file_name: &str) -> bool {
         .is_ok()
 }
 
-fn target_dir_name(target: SetupActionTarget) -> &'static str {
+pub(super) fn target_dir_name(target: SetupActionTarget) -> &'static str {
     match target {
         SetupActionTarget::Mods => "mods",
         SetupActionTarget::Resourcepacks => "resourcepacks",
@@ -654,6 +654,73 @@ mod tests {
                 }),
             }]
         );
+    }
+
+    #[test]
+    fn retry_records_a_verified_download_for_removal_on_profile_switch() {
+        use crate::app_state::{installed_server_snapshot, upsert_checked_server};
+        use crate::commands::{start_install, InstallPlanRequest};
+        use crate::manifest::fetch::{tests::fixture, CheckedManifest};
+        use crate::minecraft::local_install::game_directory_path;
+        use crate::system::paths;
+        use serde_json::json;
+
+        crate::launcher::with_test_home("retry-switch", |_| {
+            let version = paths::minecraft_version_file("26.3").unwrap();
+            fs::create_dir_all(version.parent().unwrap()).unwrap();
+            fs::write(version, "{}").unwrap();
+            fs::write(
+                paths::minecraft_launcher_profiles_file().unwrap(),
+                r#"{"profiles":{},"version":6}"#,
+            )
+            .unwrap();
+
+            let url = serve_once(b"approved");
+            let mut manifest: serde_json::Value =
+                serde_json::from_slice(&fixture("shared-2026.11.1.json")).unwrap();
+            manifest["minecraft"]["loader"] = json!({"kind":"none"});
+            manifest["resources"] = json!([{
+                "id":"visual-settings", "name":"Visual settings", "profiles":["visual"],
+                "resourceType":"config", "target":"config", "fileName":"visual.txt",
+                "source":{"kind":"direct","url":url}, "hashes":hashes_for_bytes(b"approved")
+            }]);
+            let document =
+                CheckedManifest::parse(&serde_json::to_vec(&manifest).unwrap(), &url).unwrap();
+            let server = upsert_checked_server(&url, std::slice::from_ref(&document)).unwrap();
+            let game =
+                game_directory_path(&server.id, &document.manifest.install.game_directory_name)
+                    .unwrap();
+            let mut request = InstallPlanRequest {
+                server_id: server.id.clone(),
+                manifest_fingerprint: document.manifest_fingerprint,
+                launcher: LauncherKind::Official,
+                profile: "visual".into(),
+            };
+
+            // A broken server list stops setup after the only available download.
+            fs::create_dir_all(&game).unwrap();
+            let list = game.join("servers.dat");
+            fs::write(&list, b"invalid NBT").unwrap();
+            assert!(start_install(request.clone()).is_err());
+            let file = game.join("config/visual.txt");
+            assert_eq!(fs::read(&file).unwrap(), b"approved");
+            assert!(installed_server_snapshot(&server.id, &game)
+                .unwrap()
+                .is_none());
+
+            fs::remove_file(list).unwrap();
+            start_install(request.clone()).unwrap();
+            let installed = installed_server_snapshot(&server.id, &game)
+                .unwrap()
+                .unwrap();
+            assert_eq!(installed.resources.len(), 1);
+            assert_eq!(installed.resources[0].id, "visual-settings");
+            assert_eq!(installed.resources[0].hashes, hashes_for_bytes(b"approved"));
+
+            request.profile = "baseline".into();
+            start_install(request).unwrap();
+            assert!(!file.exists());
+        });
     }
 
     #[test]

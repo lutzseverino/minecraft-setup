@@ -1,0 +1,43 @@
+{
+  "defaultLocale": "es",
+  "locales": ["es", "ca", "en"],
+  "localeResolution": {
+    "clientLocalePrefixes": { "es": "es", "ca": "ca", "val": "ca", "en": "en" },
+    "otherwise": "es"
+  },
+  "style": {
+    "prefix": "Example",
+    "separator": "»",
+    "tones": {
+      "brand": "#3fb8af",
+      "info": "#d8dee9",
+      "success": "#8fd18b",
+      "warning": "#f2c14e",
+      "error": "#ef6f6c",
+      "muted": "#8a93a3"
+    }
+  },
+  "messages": {
+    "setup.required": {
+      "surface": "kick",
+      "tone": "warning",
+      "es": "Configura el juego en {url} con el código {code}.",
+      "ca": "Configura el joc a {url} amb el codi {code}.",
+      "en": "Set up your game at {url} with code {code}."
+    },
+    "setup.outdated": {
+      "surface": "kick",
+      "tone": "warning",
+      "es": "Actualiza el juego con el código {code}.",
+      "ca": "Actualitza el joc amb el codi {code}.",
+      "en": "Update your game with code {code}."
+    },
+    "setup.unavailable": {
+      "surface": "kick",
+      "tone": "error",
+      "es": "El servicio no está disponible.",
+      "ca": "El servei no està disponible.",
+      "en": "The service is unavailable."
+    }
+  }
+}

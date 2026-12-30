@@ -4,22 +4,32 @@ import com.lutzseverino.minecraftsetup.config.DurationParser;
 import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings;
 import com.lutzseverino.minecraftsetup.domain.FailurePolicy;
 import com.lutzseverino.minecraftsetup.domain.GateMode;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.configuration.ConfigurationSection;
 
 public final class BukkitSettingsReader {
-  private final JavaPlugin plugin;
+  private BukkitSettingsReader() {}
 
-  public BukkitSettingsReader(JavaPlugin plugin) {
-    this.plugin = plugin;
-  }
-
-  public SetupPublisherSettings read() {
-    FileConfiguration config = plugin.getConfig();
-    Path dataDirectory = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
-    Path source = ownedPath(dataDirectory, required(config, "manifest.source"));
+  public static SetupPublisherSettings read(ConfigurationSection config, Path dataDirectory) {
+    dataDirectory = dataDirectory.toAbsolutePath().normalize();
+    var raw = config.get("profiles.sources", List.of());
+    if (!(raw instanceof List<?> paths))
+      throw new IllegalArgumentException("profiles.sources must be a list of paths");
+    var sources = new ArrayList<Path>();
+    for (Object path : paths) {
+      if (!(path instanceof String name) || name.isBlank())
+        throw new IllegalArgumentException("Invalid path in profiles.sources");
+      sources.add(ownedPath(dataDirectory, name));
+    }
+    Path source =
+        sources.isEmpty()
+            ? ownedPath(dataDirectory, required(config, "manifest.source"))
+            : sources.get(0);
     Path output = ownedPath(dataDirectory, required(config, "publication.output"));
 
     SetupPublisherSettings.HttpSettings http =
@@ -32,16 +42,23 @@ public final class BukkitSettingsReader {
         new SetupPublisherSettings.GateSettings(
             gateMode(required(config, "gate.mode")),
             config.getBoolean("gate.identity-forwarding-trusted", false),
+            config.getBoolean("gate.authme", false),
             enumValue(FailurePolicy.class, required(config, "gate.failure-policy")),
             DurationParser.parse(required(config, "gate.challenge-ttl")),
             required(config, "gate.bypass-permission"));
-    SetupPublisherSettings.MessageSettings messages =
-        new SetupPublisherSettings.MessageSettings(
-            required(config, "messages.setup-required"),
-            required(config, "messages.setup-outdated"),
-            required(config, "messages.service-unavailable"));
+    String catalog = config.getString("messages.catalog", "");
+    SetupPublisherSettings.Messages messages =
+        !catalog.isBlank()
+            ? new SetupPublisherSettings.CatalogSettings(
+                ownedPath(dataDirectory, catalog), required(config, "messages.setup-manager-url"))
+            : new SetupPublisherSettings.MessageSettings(
+                required(config, "messages.setup-required"),
+                required(config, "messages.setup-outdated"),
+                required(config, "messages.service-unavailable"));
     return new SetupPublisherSettings(
         source,
+        sources,
+        config.getString("profiles.public-url", ""),
         config.getBoolean("manifest.publish-on-start", false),
         output,
         http,
@@ -58,10 +75,22 @@ public final class BukkitSettingsReader {
     if (!resolved.startsWith(root)) {
       throw new IllegalArgumentException("Configured files must stay in the plugin data folder");
     }
+    for (Path path = resolved; !path.equals(root); path = path.getParent()) {
+      if (Files.isSymbolicLink(path)) {
+        try {
+          if (!path.toRealPath().startsWith(root.toRealPath())) {
+            throw new IllegalArgumentException(
+                "Configured files must stay in the plugin data folder");
+          }
+        } catch (IOException ex) {
+          throw new IllegalArgumentException("Cannot resolve configured path " + path, ex);
+        }
+      }
+    }
     return resolved;
   }
 
-  private static String required(FileConfiguration config, String path) {
+  private static String required(ConfigurationSection config, String path) {
     String value = config.getString(path);
     if (value == null || value.isBlank()) {
       throw new IllegalArgumentException("Missing config value: " + path);

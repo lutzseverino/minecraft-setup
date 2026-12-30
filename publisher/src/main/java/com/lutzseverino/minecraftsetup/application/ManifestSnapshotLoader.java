@@ -1,7 +1,7 @@
 package com.lutzseverino.minecraftsetup.application;
 
-import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 
 public interface ManifestSnapshotLoader {
-  ManifestSnapshot load() throws ManifestUnavailableException;
+  ManifestGeneration load() throws ManifestUnavailableException;
 }

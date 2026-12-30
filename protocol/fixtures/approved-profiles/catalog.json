@@ -1,0 +1,166 @@
+{
+  "algorithm": "msm-v1-sha256",
+  "manifests": [
+    {
+      "path": "baseline-2026.11.1.json",
+      "profiles": ["baseline"],
+      "manifestVersion": "2026.11.1",
+      "fingerprint": "msm-v1-sha256:6dc3094623fb64ddfe42df81b2fe951cfd95e85f1a716acebad5adbaad70f018"
+    },
+    {
+      "path": "visual-2026.11.1.json",
+      "profiles": ["visual"],
+      "manifestVersion": "2026.11.1",
+      "fingerprint": "msm-v1-sha256:fde9ad2c8b9a1cff8f3cb844530b170ecd667f68179ffdc71d805579d4c6730b"
+    },
+    {
+      "path": "visual-2026.11.2.json",
+      "profiles": ["visual"],
+      "manifestVersion": "2026.11.2",
+      "fingerprint": "msm-v1-sha256:8e9196ea7a50f371544bf388c6374a221b27fcc437126cefc07c3f2c414fea29"
+    },
+    {
+      "path": "baseline-2026.11.3.json",
+      "profiles": ["baseline"],
+      "manifestVersion": "2026.11.3",
+      "fingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc"
+    },
+    {
+      "path": "visual-2026.11.3.json",
+      "profiles": ["visual"],
+      "manifestVersion": "2026.11.3",
+      "fingerprint": "msm-v1-sha256:a13fcd68a4a73c26f36a61b882631c64c6de7d2191af37c610d9b81dbed5b90d"
+    },
+    {
+      "path": "shared-2026.11.1.json",
+      "profiles": ["baseline", "visual"],
+      "manifestVersion": "2026.11.1",
+      "fingerprint": "msm-v1-sha256:717ff841e30e773d18cd63a53f413b87274aafc1d1743f68467619c1c5a10b93"
+    },
+    {
+      "path": "shared-2026.11.2.json",
+      "profiles": ["baseline", "visual"],
+      "manifestVersion": "2026.11.2",
+      "fingerprint": "msm-v1-sha256:23e0464a21a852fbd3ee62d5715796c19d03dfb359527e978fb4a0942659029b"
+    }
+  ],
+  "generations": [
+    {
+      "id": "g1",
+      "change": "initial approval",
+      "approved": {
+        "baseline": "baseline-2026.11.1.json",
+        "visual": "visual-2026.11.1.json"
+      }
+    },
+    {
+      "id": "g2",
+      "change": "optional-only: Iris 1.11.6 to 1.11.7",
+      "approved": {
+        "baseline": "baseline-2026.11.1.json",
+        "visual": "visual-2026.11.2.json"
+      }
+    },
+    {
+      "id": "g3",
+      "change": "mandatory baseline: Entity Culling 1.11.2 to 1.11.3",
+      "approved": {
+        "baseline": "baseline-2026.11.3.json",
+        "visual": "visual-2026.11.3.json"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "generation": "g1",
+      "record": {
+        "profile": "baseline",
+        "manifest": "baseline-2026.11.1.json"
+      },
+      "accepted": true
+    },
+    {
+      "generation": "g1",
+      "record": {
+        "profile": "visual",
+        "manifest": "visual-2026.11.1.json"
+      },
+      "accepted": true
+    },
+    {
+      "generation": "g2",
+      "record": {
+        "profile": "baseline",
+        "manifest": "baseline-2026.11.1.json"
+      },
+      "accepted": true,
+      "reason": "unchanged baseline remains compliant after an optional-only change"
+    },
+    {
+      "generation": "g2",
+      "record": {
+        "profile": "visual",
+        "manifest": "visual-2026.11.1.json"
+      },
+      "accepted": false,
+      "reason": "optional-only change invalidates the old visual fingerprint"
+    },
+    {
+      "generation": "g2",
+      "record": {
+        "profile": "visual",
+        "manifest": "visual-2026.11.2.json"
+      },
+      "accepted": true
+    },
+    {
+      "generation": "g2",
+      "record": {
+        "profile": "baseline",
+        "manifest": "visual-2026.11.2.json"
+      },
+      "accepted": false,
+      "reason": "a record's profile must be the profile of the approved manifest it names"
+    },
+    {
+      "generation": "g3",
+      "record": {
+        "profile": "baseline",
+        "manifest": "baseline-2026.11.1.json"
+      },
+      "accepted": false,
+      "reason": "a changed mandatory baseline invalidates every containing profile"
+    },
+    {
+      "generation": "g3",
+      "record": {
+        "profile": "visual",
+        "manifest": "visual-2026.11.2.json"
+      },
+      "accepted": false,
+      "reason": "a changed mandatory baseline invalidates every containing profile"
+    },
+    {
+      "generation": "g3",
+      "record": {
+        "profile": "baseline",
+        "manifest": "baseline-2026.11.3.json"
+      },
+      "accepted": true
+    },
+    {
+      "generation": "g3",
+      "record": {
+        "profile": "visual",
+        "manifest": "visual-2026.11.3.json"
+      },
+      "accepted": true
+    }
+  ],
+  "sharedCounterexample": {
+    "before": "shared-2026.11.1.json",
+    "after": "shared-2026.11.2.json",
+    "profile": "baseline",
+    "explanation": "One manifest holding both profiles changes its single fingerprint on an optional-only change, so protocol v1 would invalidate unchanged baseline compliance."
+  }
+}

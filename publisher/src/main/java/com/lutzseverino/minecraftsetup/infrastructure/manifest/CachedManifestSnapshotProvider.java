@@ -1,36 +1,37 @@
 package com.lutzseverino.minecraftsetup.infrastructure.manifest;
 
-import com.lutzseverino.minecraftsetup.application.ManifestSnapshotLoader;
 import com.lutzseverino.minecraftsetup.application.ManifestSnapshotRegistry;
 import com.lutzseverino.minecraftsetup.application.ManifestUnavailableException;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
-import java.util.Objects;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 
-public final class CachedManifestSnapshotProvider
-    implements ManifestSnapshotLoader, ManifestSnapshotRegistry {
-  private final ProtocolManifestReader reader;
-  private volatile ManifestSnapshot current;
+public final class CachedManifestSnapshotProvider implements ManifestSnapshotRegistry {
+  private final Map<String, ManifestSnapshot> documents = new HashMap<>();
+  private ManifestGeneration current;
 
-  public CachedManifestSnapshotProvider(ProtocolManifestReader reader) {
-    this.reader = Objects.requireNonNull(reader, "reader");
+  @Override
+  public synchronized void activate(ManifestGeneration generation) {
+    if (generation.index().isPresent()) {
+      for (var manifest : generation.manifests()) {
+        documents.putIfAbsent(manifest.fingerprint().documentPath(), manifest);
+      }
+    }
+    current = generation;
   }
 
   @Override
-  public ManifestSnapshot load() throws ManifestUnavailableException {
-    return reader.read();
+  public synchronized Optional<ManifestSnapshot> document(String path) {
+    return Optional.ofNullable(documents.get(path));
   }
 
   @Override
-  public void activate(ManifestSnapshot snapshot) {
-    current = Objects.requireNonNull(snapshot, "snapshot");
-  }
-
-  @Override
-  public ManifestSnapshot current() throws ManifestUnavailableException {
-    ManifestSnapshot snapshot = current;
-    if (snapshot == null) {
+  public synchronized ManifestGeneration current() throws ManifestUnavailableException {
+    if (current == null) {
       throw new ManifestUnavailableException("No valid manifest is loaded");
     }
-    return snapshot;
+    return current;
   }
 }

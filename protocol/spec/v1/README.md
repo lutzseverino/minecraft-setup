@@ -2,7 +2,9 @@
 
 - [Manifest semantics](manifest.md)
 - [Canonicalization and fingerprints](canonicalization.md)
+- [Public download addresses](public-addresses.md)
 - [HTTP publication](http.md)
+- [Optional approved profile index](profile-index.md)
 - [Optional setup attestation](attestation.md)
 
 The structural JSON Schema lives at

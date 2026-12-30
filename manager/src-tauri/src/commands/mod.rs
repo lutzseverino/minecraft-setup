@@ -3,7 +3,7 @@ mod types;
 pub use types::*;
 
 use crate::launcher;
-use crate::manifest;
+use crate::manifest::{self, fetch::CheckedManifest};
 use crate::minecraft;
 use crate::planner;
 use crate::server;
@@ -23,49 +23,49 @@ pub fn list_saved_servers() -> Result<Vec<SavedServerEntry>, String> {
 pub fn resolve_server_manifest(
     request: ResolveServerManifestRequest,
 ) -> Result<ResolvedServerManifest, String> {
-    let (address, manifest_url) = server::discovery::manifest_url_for_address(&request.address)?;
-    let manifest = manifest::fetch::fetch_manifest(&manifest_url)?;
-    let manifest_fingerprint = manifest::fingerprint::manifest_fingerprint(&manifest)?;
-    let server = crate::app_state::upsert_checked_server(
-        &address,
-        &manifest_url,
-        &manifest,
-        &manifest_fingerprint,
-    )?;
-    let update_status = update_status_for(&server, &manifest_fingerprint);
+    let (address, documents) =
+        manifest::fetch::discover(&request.address, crate::http_client::setup_document)?;
+    let server = crate::app_state::upsert_checked_server(&address, &documents)?;
+    let selected = documents
+        .iter()
+        .find(|doc| doc.contains(&server.selected_profile))
+        .ok_or("The selected profile is missing.")?;
+    let update_status = update_status_for(&server, &selected.manifest_fingerprint);
 
     Ok(ResolvedServerManifest {
         server,
-        manifest,
-        manifest_fingerprint,
+        documents,
         update_status,
     })
 }
 
 #[tauri::command]
 pub fn get_install_plan(request: InstallPlanRequest) -> Result<InstallPlan, String> {
-    let (plan, _, _) = build_plan_context(&request)?;
+    let (plan, _) = build_plan_context(&request)?;
     Ok(plan)
 }
 
 #[tauri::command]
 pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, String> {
-    let (plan, manifest, manifest_fingerprint) = build_plan_context(&request)?;
+    let (plan, document) = build_plan_context(&request)?;
     planner::ensure_plan_is_supported(&plan)?;
-    let client_setup = setup::prepare_client(&plan, &manifest)?;
-    let validation = setup::validate_client(&plan, &manifest)?;
+    let client_setup = setup::prepare_client(&plan, &document.manifest)?;
+    let validation = setup::validate_client(&plan, &document.manifest)?;
     let validation_result = minecraft::validation::validate_client_setup(&plan, &validation);
     ensure_validation_passed(&validation_result)?;
-    let installed_resources =
-        setup::installed_resources(&manifest, &request.profile, &client_setup.local_install)?;
+    let installed_resources = setup::installed_resources(
+        &document.manifest,
+        &request.profile,
+        &client_setup.local_install,
+    )?;
     let log = minecraft::install_log(&plan, &client_setup);
     crate::app_state::record_installed_server(
         &request.server_id,
         request.launcher,
         &request.profile,
         client_setup.local_install.game_dir.clone(),
-        &manifest,
-        &manifest_fingerprint,
+        &document.manifest,
+        &document.manifest_fingerprint,
         installed_resources,
     )?;
 
@@ -79,8 +79,8 @@ pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Str
 
 #[tauri::command]
 pub fn validate_installation(request: InstallPlanRequest) -> Result<ValidationResult, String> {
-    let (plan, manifest, _) = build_plan_context(&request)?;
-    let validation = setup::validate_client(&plan, &manifest)?;
+    let (plan, document) = build_plan_context(&request)?;
+    let validation = setup::validate_client(&plan, &document.manifest)?;
 
     Ok(minecraft::validation::validate_client_setup(
         &plan,
@@ -89,65 +89,99 @@ pub fn validate_installation(request: InstallPlanRequest) -> Result<ValidationRe
 }
 
 #[tauri::command]
+pub async fn pick_game_folder(app: tauri::AppHandle) -> Result<Option<std::path::PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    app.dialog()
+        .file()
+        .blocking_pick_folder()
+        .map(|file| file.into_path().map_err(|error| error.to_string()))
+        .transpose()
+}
+
+#[tauri::command]
+pub fn select_manual_profile(request: InstallPlanRequest) -> Result<(), String> {
+    let (plan, document) = build_plan_context(&request)?;
+    crate::app_state::remember_manual_profile(&plan.server_id, &plan.profile, &document)
+}
+
+#[tauri::command]
+pub fn check_manual_installation(
+    request: InstallPlanRequest,
+    game_dir: std::path::PathBuf,
+) -> Result<minecraft::manual::ManualCheck, String> {
+    let (plan, document) = build_plan_context(&request)?;
+    minecraft::manual::check(&plan, &document.manifest, &game_dir)
+}
+
+#[tauri::command]
 pub fn redeem_setup_attestation(
     request: RedeemSetupAttestationRequest,
-) -> Result<SetupAttestationReceipt, String> {
-    let install_request = InstallPlanRequest {
-        server_id: request.server_id,
-        manifest_fingerprint: request.manifest_fingerprint,
-        launcher: request.launcher,
-        profile: request.profile,
-    };
-    let (plan, manifest, fingerprint) = build_plan_context(&install_request)?;
-    planner::ensure_plan_is_supported(&plan)?;
-    let validation = setup::validate_client(&plan, &manifest)?;
-    let result = minecraft::validation::validate_client_setup(&plan, &validation);
-    ensure_validation_passed(&result)?;
-    if result.overall != ValidationStatus::Pass {
-        return Err(
-            "The local setup has warnings, so it cannot be confirmed to the server yet."
-                .to_string(),
-        );
+) -> Result<SetupAttestationReceipt, crate::http_client::PostError> {
+    let install_request = request.install;
+    let (plan, document) = build_plan_context(&install_request)?;
+    if matches!(plan.launcher, LauncherKind::Manual) {
+        let dir = request
+            .game_dir
+            .ok_or_else(|| "Choose a game folder.".to_string())?;
+        let check = minecraft::manual::check(&plan, &document.manifest, &dir)?;
+        if !check.mismatched.is_empty() {
+            return Err("The files have changed. Check the game folder again."
+                .to_string()
+                .into());
+        }
+    } else {
+        planner::ensure_plan_is_supported(&plan)?;
+        let validation = setup::validate_client(&plan, &document.manifest)?;
+        let result = minecraft::validation::validate_client_setup(&plan, &validation);
+        ensure_validation_passed(&result)?;
+        if result.overall != ValidationStatus::Pass {
+            return Err(
+                "The local setup has warnings, so it cannot be confirmed to the server yet."
+                    .to_string()
+                    .into(),
+            );
+        }
     }
-    let saved_server = crate::app_state::saved_server_entry(&install_request.server_id)?;
     server::attestation::redeem(
-        &saved_server.manifest_url,
+        &document.url,
         &request.challenge,
-        &fingerprint,
+        &document.manifest_fingerprint,
         &install_request.profile,
     )?;
 
     Ok(SetupAttestationReceipt {
-        manifest_fingerprint: fingerprint,
+        manifest_fingerprint: document.manifest_fingerprint,
     })
 }
 
 fn build_plan_context(
     request: &InstallPlanRequest,
-) -> Result<(InstallPlan, manifest::schema::SetupManifest, String), String> {
+) -> Result<(InstallPlan, CheckedManifest), String> {
     let server = crate::app_state::saved_server_entry(&request.server_id)?;
-    let (manifest, manifest_fingerprint) = approved_manifest(&server, request)?;
-    let update_status = update_status_for(&server, &manifest_fingerprint);
-    let installed = crate::app_state::installed_server_snapshot(&request.server_id)?;
-    let plan = manifest::build_install_plan(&manifest, request, update_status, installed.as_ref())?;
-    Ok((plan, manifest, manifest_fingerprint))
+    let document = crate::app_state::saved_manifest_snapshot(&server.id, &request.profile)?;
+    ensure_manifest_was_approved(
+        &request.manifest_fingerprint,
+        &document.manifest_fingerprint,
+    )?;
+    let update_status = update_status_for(&server, &document.manifest_fingerprint);
+    let manifest = &document.manifest;
+    // A different game directory cannot inherit ownership from an earlier profile.
+    let installed = if matches!(request.launcher, LauncherKind::Manual) {
+        None
+    } else {
+        let path = minecraft::local_install::game_directory_path(
+            &request.server_id,
+            &manifest.install.game_directory_name,
+        )?;
+        crate::app_state::installed_server_snapshot(&request.server_id, &path)?
+    };
+    let plan = manifest::build_install_plan(manifest, request, update_status, installed.as_ref())?;
+    Ok((plan, document))
 }
 
 #[tauri::command]
 pub fn export_diagnostics() -> Result<DiagnosticBundle, String> {
     minecraft::local_install::export_install_report()
-}
-
-fn approved_manifest(
-    server: &SavedServerEntry,
-    request: &InstallPlanRequest,
-) -> Result<(manifest::schema::SetupManifest, String), String> {
-    let manifest = crate::app_state::saved_manifest_snapshot(&server.id)?;
-    let manifest_fingerprint = manifest::fingerprint::manifest_fingerprint(&manifest)?;
-
-    ensure_manifest_was_approved(&request.manifest_fingerprint, &manifest_fingerprint)?;
-
-    Ok((manifest, manifest_fingerprint))
 }
 
 fn ensure_manifest_was_approved(expected: &str, actual: &str) -> Result<(), String> {

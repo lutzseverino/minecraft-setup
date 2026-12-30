@@ -53,6 +53,12 @@
 
     <dependencies>
         <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <version>2.19.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
             <version>${paper.api.version}</version>
@@ -78,6 +84,11 @@
             <version>1.1</version>
         </dependency>
         <dependency>
+            <groupId>com.ibm.icu</groupId>
+            <artifactId>icu4j</artifactId>
+            <version>78.3</version>
+        </dependency>
+        <dependency>
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
             <version>1.5.6</version>
@@ -92,6 +103,12 @@
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-nop</artifactId>
             <version>2.0.16</version>
+        </dependency>
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <version>2.6</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -221,6 +238,10 @@
                                 <relocation>
                                     <pattern>org.erdtman</pattern>
                                     <shadedPattern>com.lutzseverino.minecraftsetup.libs.jcs</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>com.ibm.icu</pattern>
+                                    <shadedPattern>com.lutzseverino.minecraftsetup.libs.icu</shadedPattern>
                                 </relocation>
                                 <relocation>
                                     <pattern>com.networknt.schema</pattern>

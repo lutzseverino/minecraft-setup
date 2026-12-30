@@ -13,16 +13,22 @@ those requests are reviewed and safely applied.
 
 ## Protocol V1
 
+See [1.3.0 changes and immutable consumer links](CHANGELOG.md) and the
+[approved profile conformance collection](fixtures/approved-profiles/README.md).
+
 Version 1 is defined by these normative artifacts:
 
 | Artifact | Purpose |
 | --- | --- |
+| [`schema/v1/profile-index.schema.json`](schema/v1/profile-index.schema.json) | Optional approved profile index |
+| [`spec/v1/profile-index.md`](spec/v1/profile-index.md) | Profile discovery, publication and validation |
 | [`schema/v1/manifest.schema.json`](schema/v1/manifest.schema.json) | Structural JSON Schema 2020-12 contract |
 | [`schema/v1/attestation-request.schema.json`](schema/v1/attestation-request.schema.json) | Setup attestation request contract |
 | [`schema/v1/attestation-response.schema.json`](schema/v1/attestation-response.schema.json) | Successful attestation response contract |
 | [`schema/v1/problem.schema.json`](schema/v1/problem.schema.json) | Machine-readable protocol error contract |
 | [`spec/v1/manifest.md`](spec/v1/manifest.md) | Semantic validation and resource behavior |
 | [`spec/v1/canonicalization.md`](spec/v1/canonicalization.md) | Normalization and stable fingerprints |
+| [`spec/v1/public-addresses.md`](spec/v1/public-addresses.md) | Public download addresses and development exception |
 | [`spec/v1/http.md`](spec/v1/http.md) | Discovery and publication over HTTPS |
 | [`spec/v1/attestation.md`](spec/v1/attestation.md) | Optional setup challenge and attestation exchange |
 
@@ -46,7 +52,7 @@ canonicalizer for this repository's fixtures. They are not a runtime dependency
 or privileged implementation of the protocol.
 
 The optional attestation exchange lets a server ask a player to run the setup
-manager before joining. It is a workflow signal, not remote proof that the
+manager before playing. It is a workflow signal, not remote proof that the
 player's files remain unchanged. Servers needing a trusted client handshake
 must use a separately reviewed client component.
 

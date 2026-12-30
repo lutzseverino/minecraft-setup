@@ -1,13 +1,27 @@
 # Launcher compatibility
 
-Supported launcher versions and the limits of their production adapters.
+## Minecraft 26.3 with Fabric 0.20.1
 
-| Launcher | Validated version | Environment | Result | Scope |
-| --- | --- | --- | --- | --- |
-| Official Minecraft Launcher | Repository fixtures and native CI | macOS, Windows, Linux | Supported | Standard launcher profile store |
-| SKlauncher | 3.2.18 | Linux | Supported | Stable 3.2 standard Minecraft workspace |
+No native launcher run has happened for this target. [Issue #80](https://github.com/lutzseverino/minecraft-setup/issues/80)
+tracks all six runs. The Rust adapter test available to native CI writes an
+isolated launcher profile, reads back `fabric-loader-0.20.1-26.3` and the game
+directory, and repeats the write to check idempotence. It uses fixture files
+and starts neither launcher nor Minecraft.
 
-## SKlauncher 3.2.18
+| Platform | Launcher | Automated evidence | Native run |
+| --- | --- | --- | --- |
+| Windows | Official Minecraft Launcher | Rust adapter test | Pending |
+| Windows | SKlauncher 3.2.18 | Rust adapter test | Pending |
+| macOS | Official Minecraft Launcher | Rust adapter test | Pending |
+| macOS | SKlauncher 3.2.18 | Rust adapter test | Pending |
+| Linux | Official Minecraft Launcher | Rust adapter test | Pending |
+| Linux | SKlauncher 3.2.18 | Rust adapter test | Pending |
+
+## Historical SKlauncher 3.2.18 evidence
+
+The [Linux round trip](../../../validation/sklauncher/evidence/3.2.18-linux.json)
+used vanilla Minecraft 1.21.6. The [probe](../../development/how-to/validate-sklauncher.md)
+now targets the Fabric version above. SKlauncher 4.0 remains unsupported.
 
 The supported launcher JAR has SHA-256
 `25a73e3770a1d8d14bce53e8920e2e893aacc3c715d0fb22f878ef2090d03863`.

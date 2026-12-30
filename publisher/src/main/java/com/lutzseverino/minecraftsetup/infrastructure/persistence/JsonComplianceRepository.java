@@ -29,8 +29,12 @@ public final class JsonComplianceRepository implements ComplianceRepository {
   private boolean healthy = true;
 
   public JsonComplianceRepository(Path file) throws RepositoryException {
+    this(file, false);
+  }
+
+  public JsonComplianceRepository(Path file, boolean reload) throws RepositoryException {
     this.file = file.toAbsolutePath().normalize();
-    this.records = load();
+    this.records = load(reload);
   }
 
   @Override
@@ -57,8 +61,9 @@ public final class JsonComplianceRepository implements ComplianceRepository {
     records.putAll(updated);
   }
 
-  private Map<UUID, ComplianceRecord> load() throws RepositoryException {
-    if (!Files.exists(file)) {
+  private Map<UUID, ComplianceRecord> load(boolean reload) throws RepositoryException {
+    // On reload, an inconclusive existence check must not discard running records.
+    if (reload ? Files.notExists(file) : !Files.exists(file)) {
       return new HashMap<>();
     }
     try {

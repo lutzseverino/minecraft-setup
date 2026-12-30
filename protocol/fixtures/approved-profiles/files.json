@@ -1,0 +1,20 @@
+{
+  "generation": "g3",
+  "cases": [
+    { "profileId": "visual", "accepted": true },
+    { "profileId": "baseline", "extraFrom": "visual", "accepted": true },
+    { "profileId": "visual", "missing": "iris", "accepted": false },
+    {
+      "profileId": "visual",
+      "wrongTarget": "distant-horizons",
+      "accepted": false
+    },
+    { "profileId": "visual", "wrongName": "iris", "accepted": false },
+    { "profileId": "visual", "wrongSha512": "iris", "accepted": false },
+    {
+      "profileId": "baseline",
+      "wrongSha512": "entityculling",
+      "accepted": false
+    }
+  ]
+}

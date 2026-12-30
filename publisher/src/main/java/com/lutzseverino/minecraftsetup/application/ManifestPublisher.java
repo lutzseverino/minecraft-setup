@@ -1,7 +1,7 @@
 package com.lutzseverino.minecraftsetup.application;
 
-import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 
 public interface ManifestPublisher {
-  void publish(ManifestSnapshot snapshot) throws PublicationException;
+  void publish(ManifestGeneration snapshot) throws PublicationException;
 }

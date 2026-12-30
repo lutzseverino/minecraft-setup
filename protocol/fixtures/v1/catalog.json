@@ -7,6 +7,274 @@
     {
       "path": "valid/fabric-resources.json",
       "fingerprint": "msm-v1-sha256:8c189e37fc4a7a66fd89e6757e6691e427b351b336704c4ea7b9eb4726e2a20a"
+    },
+    {
+      "path": "valid/address-ipv4-1.0.0.0.json",
+      "fingerprint": "msm-v1-sha256:22fd7c566d4b663ce7fa035d80d1c9d0d790c8566b87aa38ac98670f81838781"
+    },
+    {
+      "path": "valid/address-ipv4-9.255.255.255.json",
+      "fingerprint": "msm-v1-sha256:1ad93c20dfd395266e560c76207aa43862b91548fa1b4a19010cd3ccde5ec615"
+    },
+    {
+      "path": "valid/address-ipv4-11.0.0.0.json",
+      "fingerprint": "msm-v1-sha256:6a9719b96e885e14ed6ad4ab5f38f92a0d281b62f06f9225f57cb5952e26b109"
+    },
+    {
+      "path": "valid/address-ipv4-100.63.255.255.json",
+      "fingerprint": "msm-v1-sha256:a3f47293b5d1c62fe1231aa70becb332914c5634ccdd865a4a5372fcfaac05cb"
+    },
+    {
+      "path": "valid/address-ipv4-100.128.0.0.json",
+      "fingerprint": "msm-v1-sha256:0611c779ed51550c8750da2eb2540a255683076405165396a775f2ba711e4e4e"
+    },
+    {
+      "path": "valid/address-ipv4-126.255.255.255.json",
+      "fingerprint": "msm-v1-sha256:6bbfe7bd0a58c8d7d57b58f5be48c2b5c37927c9e895ff2d6487d69270991832"
+    },
+    {
+      "path": "valid/address-ipv4-128.0.0.0.json",
+      "fingerprint": "msm-v1-sha256:825532fad8f3ff95190b182842e7a8e37c7742e66a7f2591779e4ae178f17f17"
+    },
+    {
+      "path": "valid/address-ipv4-169.253.255.255.json",
+      "fingerprint": "msm-v1-sha256:df80748f283304dcafcfde6b83106500699cd124dea5e08a62de9fd1c276d6ed"
+    },
+    {
+      "path": "valid/address-ipv4-169.255.0.0.json",
+      "fingerprint": "msm-v1-sha256:e6691944dd8f3a7bb841bd9c9ade212dccbd4c2e8c7d68502689f1423a24c016"
+    },
+    {
+      "path": "valid/address-ipv4-172.15.255.255.json",
+      "fingerprint": "msm-v1-sha256:b947ec8755e645a1dbbb98a7dff37bbea00d232c740f1f5288364114de884c3d"
+    },
+    {
+      "path": "valid/address-ipv4-172.32.0.0.json",
+      "fingerprint": "msm-v1-sha256:8c5754a88124243abd86f21777d05b1410a275394ec1a68d360f215b15e8228a"
+    },
+    {
+      "path": "valid/address-ipv4-191.255.255.255.json",
+      "fingerprint": "msm-v1-sha256:d88c9b3d6fe6be2579f44d85f2df8b8088d8dc9c72c692ebd61f6deea08f9403"
+    },
+    {
+      "path": "valid/address-ipv4-192.0.1.0.json",
+      "fingerprint": "msm-v1-sha256:0290dad61715882c9cf51a6ad5cc4bfd2af6092de20730db39cc81429ff7a29e"
+    },
+    {
+      "path": "valid/address-ipv4-192.0.0.9.json",
+      "fingerprint": "msm-v1-sha256:685df17bc21617e24d838a6d1dc107bcdb76964ddb3bbfbfde5223669686ee0c"
+    },
+    {
+      "path": "valid/address-ipv4-192.0.0.10.json",
+      "fingerprint": "msm-v1-sha256:eba56ef25a0e6cb7410f964ecf4e791fc8baafdaa279a764ab3bd3310a45c32b"
+    },
+    {
+      "path": "valid/address-ipv4-192.0.1.255.json",
+      "fingerprint": "msm-v1-sha256:e56ce29e9c378e4bb86ad76df45748a6a457bbb25cef424692e3f5295ff60741"
+    },
+    {
+      "path": "valid/address-ipv4-192.0.3.0.json",
+      "fingerprint": "msm-v1-sha256:ed6e6187166a2dced2049ae080b1636b73eedc370d5f94c4d981efe16fdff7cb"
+    },
+    {
+      "path": "valid/address-ipv4-192.31.196.0.json",
+      "fingerprint": "msm-v1-sha256:37fabe85e912083d1cfd6f292f48817fa0e8b03c8a5f6850a38e5d899b57c8d6"
+    },
+    {
+      "path": "valid/address-ipv4-192.31.196.255.json",
+      "fingerprint": "msm-v1-sha256:fdb9b9755fc905babe087c747c406008476beaa579b3d79717900dc1d0216a9e"
+    },
+    {
+      "path": "valid/address-ipv4-192.52.193.0.json",
+      "fingerprint": "msm-v1-sha256:b0028e074407887a0c031d78a3d7aedc8b694b6ce1991b7c482bfbf648cd7ad2"
+    },
+    {
+      "path": "valid/address-ipv4-192.52.193.255.json",
+      "fingerprint": "msm-v1-sha256:4630249f1133a14474d9fb62b4acd8eca6fa880ec36c69fcfb051b7893b59046"
+    },
+    {
+      "path": "valid/address-ipv4-192.88.98.255.json",
+      "fingerprint": "msm-v1-sha256:468b3106bb1811555e909cf115910dcbf8d568879a7367ae8ab9c092b8f09771"
+    },
+    {
+      "path": "valid/address-ipv4-192.88.100.0.json",
+      "fingerprint": "msm-v1-sha256:9ebc60867381f136d42f0b63f62907e1e96b5defa9a12ea218e92a5a72d9b26c"
+    },
+    {
+      "path": "valid/address-ipv4-192.167.255.255.json",
+      "fingerprint": "msm-v1-sha256:17971a69efa149e3bd6db3700be7f59283716c1f0a51194f19446f90e22c94f2"
+    },
+    {
+      "path": "valid/address-ipv4-192.169.0.0.json",
+      "fingerprint": "msm-v1-sha256:c963c256abd5b526923b8e2bfe85074c51f43d6d2c992f9d1fb621f621d3ac1b"
+    },
+    {
+      "path": "valid/address-ipv4-192.175.48.0.json",
+      "fingerprint": "msm-v1-sha256:f0c912996dfa96e691e28af0f037c3136a016357ca66dd38e329422557d2a59b"
+    },
+    {
+      "path": "valid/address-ipv4-192.175.48.255.json",
+      "fingerprint": "msm-v1-sha256:8e16b3c9cff3380dda719f3df6eeaaeb3b90e598ec359277ecbeb1b8c605592b"
+    },
+    {
+      "path": "valid/address-ipv4-198.17.255.255.json",
+      "fingerprint": "msm-v1-sha256:290505425470e0d567fcff1eaed05f3842190bc5db8e3819de0381d1595bfda8"
+    },
+    {
+      "path": "valid/address-ipv4-198.20.0.0.json",
+      "fingerprint": "msm-v1-sha256:e36f4370bf4bb27234f130ce156627cf7253c7136026ab3444c0e8faad7b4080"
+    },
+    {
+      "path": "valid/address-ipv4-198.51.99.255.json",
+      "fingerprint": "msm-v1-sha256:d55f3084579c41f1722b5302191ab9666d442e76f1fca69481a68db44ce149a9"
+    },
+    {
+      "path": "valid/address-ipv4-198.51.101.0.json",
+      "fingerprint": "msm-v1-sha256:5a36b45b54bcd68162dea5f95b08d46a7ecd1dd8844759ed51746da4529b94dc"
+    },
+    {
+      "path": "valid/address-ipv4-203.0.112.255.json",
+      "fingerprint": "msm-v1-sha256:34873bbeb120401055ea2c66449f4f2505b4a66184071e73647435cc68872126"
+    },
+    {
+      "path": "valid/address-ipv4-203.0.114.0.json",
+      "fingerprint": "msm-v1-sha256:8a6f29f62505def2b3fac16eb6879ca1a139c6d7126252ce45de4f4bacebe16b"
+    },
+    {
+      "path": "valid/address-ipv6-64-ff9b-zero.json",
+      "fingerprint": "msm-v1-sha256:80173e63da71f62a416ed03f16bc5c5ffa9285bb09bad82c50ca76dc2ecb2a91"
+    },
+    {
+      "path": "valid/address-ipv6-64-ff9b-zero-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:b3a9904ce0543c101e555b7f158be6c54d64c5cf99a6034b95aa4ef2cfebe545"
+    },
+    {
+      "path": "valid/address-ipv6-2000-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:616cbbc7043db35145b929985fed75a8bca56e6c33199fc9458a99aea347a6a3"
+    },
+    {
+      "path": "valid/address-ipv6-2001-200-zero.json",
+      "fingerprint": "msm-v1-sha256:9d27201013d84ce6da71749e3c67f3a1118f3b4fb54b7fbac32ec5332fb6d00a"
+    },
+    {
+      "path": "valid/address-ipv6-2001-1-zero-1.json",
+      "fingerprint": "msm-v1-sha256:fdf55dc8f19fa6985add011cc8986dd3a5ad7b2b9567d7113c41822e5ed44f4c"
+    },
+    {
+      "path": "valid/address-ipv6-2001-1-zero-2.json",
+      "fingerprint": "msm-v1-sha256:916a3a30be5bcd1934ba82d2b367cc9a97e1d48cc39bf7f45e3689ecde5c097e"
+    },
+    {
+      "path": "valid/address-ipv6-2001-1-zero-3.json",
+      "fingerprint": "msm-v1-sha256:0dd6ca783c2e35596c0a8a40c1674055f1441db62b00ca97a90eef11bb60fd66"
+    },
+    {
+      "path": "valid/address-ipv6-2001-3-zero.json",
+      "fingerprint": "msm-v1-sha256:47df012e976e561c52dff0aed833f4d070b80376f3ae92d064b3d8cde4e93535"
+    },
+    {
+      "path": "valid/address-ipv6-2001-3-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:78a63ca1f4079ef1544d2d1f784807a6e98e5941aab46a915c86b97810607e05"
+    },
+    {
+      "path": "valid/address-ipv6-2001-4-112-zero.json",
+      "fingerprint": "msm-v1-sha256:16e29b555fe930cd88e0ffee378a7228a788d162d36224324ecdfd51ff7ad32a"
+    },
+    {
+      "path": "valid/address-ipv6-2001-4-112-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:d4f723ec3375d9b9388105ac64a4e1b00ed3d4fd4f34bd2aaec41178e4f77a42"
+    },
+    {
+      "path": "valid/address-ipv6-2001-20-zero.json",
+      "fingerprint": "msm-v1-sha256:28557b19eb5c161bd4b1806e76a56e9cf3cdea57846f18e8ff5ef51ef9fec95c"
+    },
+    {
+      "path": "valid/address-ipv6-2001-2f-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:09fa0c486d9f9c2a91355c6e5f2dc554b38caba8a08e2b1ac75ac0f56128ac64"
+    },
+    {
+      "path": "valid/address-ipv6-2001-30-zero.json",
+      "fingerprint": "msm-v1-sha256:d2fc13094909bf03ce61bfe5eeb6d25275132d5b92fe14eb51f4cbfca7ed768e"
+    },
+    {
+      "path": "valid/address-ipv6-2001-3f-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:3673fc0d827a4e125f1831ed2190ef74e3c37977308d2ecf1c910ed28e125d9c"
+    },
+    {
+      "path": "valid/address-ipv6-2001-db7-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:c7a65bdb5fb6f177778b91d05ddc87972de7504aeee7d3f13c6b7556d3c5394a"
+    },
+    {
+      "path": "valid/address-ipv6-2001-db9-zero.json",
+      "fingerprint": "msm-v1-sha256:d8edee5cf2db0f949b6b29322144e019d19f7e824dd12847f17144dbcf003451"
+    },
+    {
+      "path": "valid/address-ipv6-2001-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:9c9463619d2bd8187ea280012853f68d2cdd6d14aa47a2f0c012ad21c31ef4da"
+    },
+    {
+      "path": "valid/address-ipv6-2003-zero.json",
+      "fingerprint": "msm-v1-sha256:7f78a001bbb38edcf91a9927c56a53a7ec05c5c43c05644a2916b8f0df2f4d7a"
+    },
+    {
+      "path": "valid/address-ipv6-2620-4f-8000-zero.json",
+      "fingerprint": "msm-v1-sha256:a711c5ad383a8265e0183bcb31e56bae407b1ee49bd8226b568a230e5e22e638"
+    },
+    {
+      "path": "valid/address-ipv6-2620-4f-8000-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:3b39dc6348edc19c65d33683af05acae93d5dd62b5a679b50a5da338f583ba0d"
+    },
+    {
+      "path": "valid/address-ipv6-3ffe-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:f6c3f877808fe48d71ce4621e5142b6012ee822974e77d9721e55d7f429fdf6d"
+    },
+    {
+      "path": "valid/address-ipv6-3fff-1000-zero.json",
+      "fingerprint": "msm-v1-sha256:357a6a362342591669155fce7ecc56849ecbe5f0207ece64afffcc0a63b646f6"
+    },
+    {
+      "path": "valid/address-ipv4-223.255.255.255.json",
+      "fingerprint": "msm-v1-sha256:e10e6519571e2cb9f1a2aa57f4dcd2a7310cb89c453dfc54608b668aee1da020"
+    },
+    {
+      "path": "valid/address-ipv6-2000-zero.json",
+      "fingerprint": "msm-v1-sha256:201dedb7bf5aff269d84051fe1d996d400d18fd46af913c86bd0b332d0e12ae3"
+    },
+    {
+      "path": "valid/address-ipv6-3fff-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "fingerprint": "msm-v1-sha256:9d9aecd8b074b68c7c17a2f04e803c9cf026848f7a164f0a473e0e83a6459260"
+    },
+    {
+      "path": "valid/address-ipv4-8.8.8.8.json",
+      "fingerprint": "msm-v1-sha256:bef5b2c3ea7a4b01fd3fb747a0ec28ebd7512bc391c4660e10992be5b0ed122f"
+    },
+    {
+      "path": "valid/address-ipv6-2001-4860-zero-1.json",
+      "fingerprint": "msm-v1-sha256:c6181edba73f343fce51f6747eb0145dc349e05949ea8bcf164d0a93eef13116"
+    },
+    {
+      "path": "valid/address-ipv6-zero-ffff-192.0.0.9.json",
+      "fingerprint": "msm-v1-sha256:d7e0f9d6d1ea5db140fed45714f66d3bd3d765ab3df6516f05d833e717e001ab"
+    },
+    {
+      "path": "valid/address-mapped-8.8.8.8.json",
+      "fingerprint": "msm-v1-sha256:853fb48b5c374318cf6c81784caea1849a9e9cf35f24b632ada9fcc6ff68bb4b"
+    },
+    {
+      "path": "valid/address-fcdn.example.com.json",
+      "fingerprint": "msm-v1-sha256:4953f5104fa433654357c0ddf17096fd1e16582f3cbcbb8efa331e6b09efb243"
+    },
+    {
+      "path": "valid/address-fd.example.com.json",
+      "fingerprint": "msm-v1-sha256:5d10051eb188a59b14aa293f369f892e6935ed47b7e6b6700135d61972ce506c"
+    },
+    {
+      "path": "valid/address-expanded-ipv6.json",
+      "fingerprint": "msm-v1-sha256:13169c2622c955fe64c771990a57787123cb9f1011991d0840d651560e907a06"
+    },
+    {
+      "path": "valid/address-ipv4-port.json",
+      "fingerprint": "msm-v1-sha256:824bc391598db5a0a2e88a857f09295096d867b0665c8bd27031f255cb911f07"
     }
   ],
   "invalid": [
@@ -65,6 +333,450 @@
     {
       "path": "invalid/explicit-null.json",
       "error": "schema.invalid"
+    },
+    {
+      "path": "invalid/address-ipv4-0.0.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-0.255.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-10.0.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-10.255.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-100.64.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-100.127.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-127.0.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-127.255.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-169.254.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-169.254.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-172.16.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-172.31.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.0.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.0.7.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.0.8.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.0.11.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.0.170.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.0.171.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.2.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.2.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.88.99.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.88.99.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.88.99.2.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.168.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.168.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-198.18.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-198.19.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-198.51.100.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-198.51.100.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-203.0.113.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-203.0.113.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-240.0.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-255.255.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-zero-1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-zero-ffff-0.0.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-zero-ffff-255.255.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-64-ff9a-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-64-ff9b-zero-1-0-0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-64-ff9b-1-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-64-ff9b-1-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-100-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-100-zero-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-100-0-0-1-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-100-zero-1-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-1ff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-0-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-1-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-1-zero-4.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-2-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-2-0-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-2-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-4-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-4-111-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-4-113-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-10-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-1f-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-40-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-db8-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-db8-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2002-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2002-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-3fff-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-3fff-fff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-5f00-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-5f00-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-fc00-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-fdff-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-fe80-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-febf-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-224.0.0.0.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-239.255.255.255.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-ff00-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-ffff-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-1fff-ffff-ffff-ffff-ffff-ffff-ffff-ffff.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-4000-zero.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-100.64.0.1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv4-192.0.2.1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-2001-db8-zero-1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-fc00-zero-1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-zero-2.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-fec0-zero-1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-4000-zero-1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-ipv6-zero-ffff-192.0.0.11.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-mapped-100.64.0.1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-mapped-127.0.0.1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-mapped-192.0.2.1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-mapped-10.0.0.1.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-compatible-loopback.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-short.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-integer.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-hex.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-octal.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-trailing-dot.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-out-of-range.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-encoded.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-short-public.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-integer-public.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-hex-public.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-octal-public.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-numeric-label.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-hex-label.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-malformed-ipv6.json",
+      "error": "schema.invalid"
+    },
+    {
+      "path": "invalid/address-zone.json",
+      "error": "schema.invalid"
+    },
+    {
+      "path": "invalid/address-localhost.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-subdomain-localhost.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-local.json",
+      "error": "resource.url.public_https"
+    },
+    {
+      "path": "invalid/address-credentials.json",
+      "error": "resource.url.credentials"
+    },
+    {
+      "path": "invalid/address-public-http.json",
+      "error": "resource.url.public_https"
     }
   ]
 }
