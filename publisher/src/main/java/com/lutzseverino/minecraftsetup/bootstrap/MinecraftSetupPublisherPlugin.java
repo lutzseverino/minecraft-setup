@@ -17,24 +17,23 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
 
   @Override
   public void onEnable() {
-    saveDefaultConfig();
     try {
+      saveDefaultConfig();
       codeFilter = ChallengeCodeFilter.install();
-      SetupPublisherSettings settings = readSettings();
+      PluginCommand command =
+          Objects.requireNonNull(
+              getCommand("setuppublisher"), "setuppublisher command is missing from plugin.yml");
+      SetupPublisherCommand executor = new SetupPublisherCommand(this);
+      command.setExecutor(executor);
+      command.setTabCompleter(executor);
+      SetupPublisherSettings settings =
+          BukkitSettingsReader.readAtStart(getConfig(), getDataFolder().toPath());
       if (settings.profileSources().isEmpty()) saveBundledManifestIfMissing();
       runtime = PluginRuntime.start(this, settings, null);
-    } catch (Exception exception) {
-      getLogger().severe("Could not start Minecraft Setup Publisher: " + exception.getMessage());
-      getServer().getPluginManager().disablePlugin(this);
-      return;
+    } catch (Exception | LinkageError failure) {
+      getLogger().severe("Could not start Minecraft Setup Publisher: " + failure.getMessage());
+      if (!PluginRuntime.refuseEveryone(this)) getServer().getPluginManager().disablePlugin(this);
     }
-
-    PluginCommand command =
-        Objects.requireNonNull(
-            getCommand("setuppublisher"), "setuppublisher command is missing from plugin.yml");
-    SetupPublisherCommand executor = new SetupPublisherCommand(this);
-    command.setExecutor(executor);
-    command.setTabCompleter(executor);
   }
 
   @Override
@@ -88,10 +87,6 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
 
   public synchronized void reloadRuntime() throws Exception {
     runtime = runtime().reload(this);
-  }
-
-  private SetupPublisherSettings readSettings() {
-    return BukkitSettingsReader.read(getConfig(), getDataFolder().toPath());
   }
 
   private void saveBundledManifestIfMissing() {

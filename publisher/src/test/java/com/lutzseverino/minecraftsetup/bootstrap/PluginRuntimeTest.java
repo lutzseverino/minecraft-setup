@@ -4,16 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.destroystokyo.paper.profile.PlayerProfile;
 import com.lutzseverino.minecraftsetup.application.ManifestUnavailableException;
 import com.lutzseverino.minecraftsetup.application.PublicationException;
 import com.lutzseverino.minecraftsetup.application.RepositoryException;
 import com.lutzseverino.minecraftsetup.infrastructure.http.LoopbackSetupHttpServer;
 import com.lutzseverino.minecraftsetup.platform.bukkit.BukkitSettingsReader;
 import com.lutzseverino.minecraftsetup.platform.bukkit.SetupLoginListener;
+import com.lutzseverino.minecraftsetup.platform.bukkit.StartupRefusal;
 import java.lang.reflect.Proxy;
 import java.net.BindException;
 import java.net.InetAddress;
@@ -30,6 +33,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.logging.Logger;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Server;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -37,6 +41,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
@@ -54,6 +59,7 @@ class PluginRuntimeTest {
   @TempDir Path root;
   private final YamlConfiguration config = new YamlConfiguration();
   private boolean failRegistration;
+  private StartupRefusal refusal;
   private Plugin plugin;
   private PluginRuntime active;
   private Path source;
@@ -80,6 +86,10 @@ class PluginRuntimeTest {
                 new Class<?>[] {PluginManager.class},
                 (proxy, method, args) -> {
                   assertEquals("registerEvents", method.getName());
+                  if (args[0] instanceof StartupRefusal startup) {
+                    refusal = startup;
+                    return null;
+                  }
                   var listener = (SetupLoginListener) args[0];
                   PlayerLoginEvent.getHandlerList()
                       .register(
@@ -126,6 +136,54 @@ class PluginRuntimeTest {
   private void reload() throws Exception {
     config.save(root.resolve("config.yml").toFile());
     active = active.reload(plugin);
+  }
+
+  @Test
+  void failedSaveRefusesPlayersWhileEnforcingEvenWhenTheFailurePolicyAllows() throws Exception {
+    assertEquals("allow", config.getString("gate.failure-policy"));
+    UUID player = UUID.randomUUID();
+    String code = challenge(player);
+    Files.writeString(root.resolve("state"), "not a directory");
+    assertEquals(503, redeem(port, code));
+    var event = login(player);
+    assertEquals(PlayerLoginEvent.Result.KICK_OTHER, event.getResult());
+    assertTrue(plain(event.kickMessage()).contains("temporarily unavailable"));
+  }
+
+  @Test
+  void failedStartRefusesEveryoneOnlyWhileEnforcing() throws Exception {
+    for (String mode : List.of("off", "advisory")) {
+      config.set("gate.mode", mode);
+      config.save(root.resolve("config.yml").toFile());
+      assertFalse(PluginRuntime.refuseEveryone(plugin));
+      assertNull(refusal);
+    }
+    config.set("gate.mode", "enforce");
+    config.set("messages.service-unavailable", "<red>Closed</red>");
+    config.save(root.resolve("config.yml").toFile());
+    assertEquals("Closed", refusedAtStart());
+    config.set("messages.catalog", "missing.json");
+    assertEquals("The setup check is temporarily unavailable.", refusedAtStart());
+  }
+
+  private String refusedAtStart() throws Exception {
+    assertTrue(PluginRuntime.refuseEveryone(plugin));
+    var profile = stub(PlayerProfile.class, method -> null);
+    var event =
+        new AsyncPlayerPreLoginEvent(
+            "Alex",
+            InetAddress.getLoopbackAddress(),
+            InetAddress.getLoopbackAddress(),
+            UUID.randomUUID(),
+            profile,
+            "localhost");
+    refusal.refuse(event);
+    assertEquals(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, event.getLoginResult());
+    return plain(event.kickMessage());
+  }
+
+  private static String plain(Component text) {
+    return PlainTextComponentSerializer.plainText().serialize(text);
   }
 
   @Test

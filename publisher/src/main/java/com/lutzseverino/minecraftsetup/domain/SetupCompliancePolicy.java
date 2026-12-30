@@ -37,8 +37,8 @@ public final class SetupCompliancePolicy {
     if (bypass) {
       return GateOutcome.ALLOW_BYPASS;
     }
-    return failurePolicy == FailurePolicy.ALLOW
-        ? GateOutcome.ALLOW_FAILURE
-        : GateOutcome.DENY_FAILURE;
+    return mode == GateMode.ENFORCE || failurePolicy == FailurePolicy.DENY
+        ? GateOutcome.DENY_FAILURE
+        : GateOutcome.ALLOW_FAILURE;
   }
 }

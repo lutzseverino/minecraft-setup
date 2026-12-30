@@ -164,7 +164,8 @@ extras-only update leaves unchanged baseline records compliant. A mandatory
 baseline update invalidates every containing profile without rewriting records.
 
 Enforcement MUST be configurable and disabled by default. Deployments SHOULD
-support an advisory mode, bypass permissions, configurable disconnect messages,
-and an explicit fail-open or fail-closed policy for storage failures. Fail-open
-is the safer operational default because a storage outage should not
-accidentally lock every player out.
+support an advisory mode, bypass permissions and configurable disconnect
+messages. An enforcing server that cannot run its check or read a player's setup
+state SHOULD refuse the login, because a failure must not admit players the
+check would have refused. In advisory mode such a failure SHOULD NOT lock
+players out by default.

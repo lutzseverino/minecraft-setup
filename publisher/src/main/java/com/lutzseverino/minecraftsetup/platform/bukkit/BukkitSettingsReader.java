@@ -1,18 +1,28 @@
 package com.lutzseverino.minecraftsetup.platform.bukkit;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import com.lutzseverino.minecraftsetup.config.DurationParser;
 import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings;
 import com.lutzseverino.minecraftsetup.domain.FailurePolicy;
 import com.lutzseverino.minecraftsetup.domain.GateMode;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 public final class BukkitSettingsReader {
+  private static final String CONFIG = "config.yml";
+  private static final Pattern MODE =
+      Pattern.compile("(?m)^[^#\\n]*?\\bmode[\"']?[ \\t]*:[ \\t]*[\"']?([\\w-]*)");
+
   private BukkitSettingsReader() {}
 
   public static SetupPublisherSettings read(ConfigurationSection config, Path dataDirectory) {
@@ -46,15 +56,6 @@ public final class BukkitSettingsReader {
             enumValue(FailurePolicy.class, required(config, "gate.failure-policy")),
             DurationParser.parse(required(config, "gate.challenge-ttl")),
             required(config, "gate.bypass-permission"));
-    String catalog = config.getString("messages.catalog", "");
-    SetupPublisherSettings.Messages messages =
-        !catalog.isBlank()
-            ? new SetupPublisherSettings.CatalogSettings(
-                ownedPath(dataDirectory, catalog), required(config, "messages.setup-manager-url"))
-            : new SetupPublisherSettings.MessageSettings(
-                required(config, "messages.setup-required"),
-                required(config, "messages.setup-outdated"),
-                required(config, "messages.service-unavailable"));
     return new SetupPublisherSettings(
         source,
         sources,
@@ -63,7 +64,55 @@ public final class BukkitSettingsReader {
         output,
         http,
         gate,
-        messages);
+        messages(config, dataDirectory));
+  }
+
+  public static SetupPublisherSettings.Messages messages(
+      ConfigurationSection config, Path dataDirectory) {
+    String catalog = config.getString("messages.catalog", "");
+    return !catalog.isBlank()
+        ? new SetupPublisherSettings.CatalogSettings(
+            ownedPath(dataDirectory.toAbsolutePath().normalize(), catalog),
+            required(config, "messages.setup-manager-url"))
+        : new SetupPublisherSettings.MessageSettings(
+            required(config, "messages.setup-required"),
+            required(config, "messages.setup-outdated"),
+            required(config, "messages.service-unavailable"));
+  }
+
+  /**
+   * Bukkit replaces a config.yml it cannot read with the bundled defaults, which turn the gate off.
+   * That must not open a server that enforces the check.
+   */
+  public static SetupPublisherSettings readAtStart(ConfigurationSection config, Path dataDirectory)
+      throws IOException, InvalidConfigurationException {
+    try {
+      new YamlConfiguration().load(dataDirectory.resolve(CONFIG).toFile());
+    } catch (IOException | InvalidConfigurationException unreadable) {
+      if (mayEnforce(dataDirectory)) throw unreadable;
+    }
+    return read(config, dataDirectory);
+  }
+
+  /** False only when config.yml says off or advisory, or leaves the mode at its default, off. */
+  public static boolean mayEnforce(Path dataDirectory) {
+    String mode = "off";
+    try {
+      var text = new String(Files.readAllBytes(dataDirectory.resolve(CONFIG)), UTF_8);
+      var config = new YamlConfiguration();
+      try {
+        config.loadFromString(text);
+        mode = config.getString("gate.mode", mode);
+      } catch (InvalidConfigurationException malformed) {
+        var written = MODE.matcher(text);
+        if (written.find()) mode = written.group(1);
+      }
+      return gateMode(mode) == GateMode.ENFORCE;
+    } catch (NoSuchFileException missing) {
+      return false;
+    } catch (IOException | IllegalArgumentException unknown) {
+      return true;
+    }
   }
 
   private static Path ownedPath(Path root, String configuredPath) {

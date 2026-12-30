@@ -24,5 +24,17 @@ the gate check bypass and compliance. Missing confirmation logs a warning
 and issues no code. Verify that the next authenticated login succeeds after
 redemption.
 
-The default failure policy allows login during storage outages. Choose
-`deny` only if the resulting lockout risk is acceptable.
+## When the plugin fails
+
+With `gate.mode: enforce`, a plugin that cannot start refuses everyone,
+operators and bypass holders included. Check the MinecraftSetupPublisher error
+in the console, fix the problem and restart. If `config.yml` is damaged, the
+plugin refuses everyone unless the file still sets the mode to `off` or
+`advisory` or sets no mode.
+
+If the plugin is running but cannot read setup state, for example after a
+failed save, it refuses everyone without the bypass permission. Restart after
+fixing the storage. `gate.failure-policy` changes neither case.
+
+Paper runs without the plugin if it cannot load the JAR at all, so check the
+console after replacing it.

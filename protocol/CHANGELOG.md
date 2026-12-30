@@ -1,5 +1,11 @@
 # Protocol changes
 
+## Unreleased
+
+- An enforcing server SHOULD now [refuse logins](spec/v1/attestation.md#login-policy)
+  when its check fails. The specification previously recommended admitting
+  players. Schemas, fingerprints and the attestation exchange are unchanged.
+
 ## 1.3.0
 
 - Defined [public download addresses](spec/v1/public-addresses.md) for

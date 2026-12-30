@@ -63,7 +63,7 @@ http:
   trust-forwarded-for: false
 gate:
   mode: 'off' # off, advisory, or enforce
-  failure-policy: allow
+  failure-policy: allow # advisory mode only
   challenge-ttl: 10m
 messages:
   setup-required: '<yellow>Apply this server setup with code <bold>{code}</bold>.</yellow>'
@@ -96,8 +96,9 @@ actions. Server-side gameplay still depends on the manifest author choosing a
 Minecraft version, loader, mods, resource packs, and configuration that work
 together.
 
-The default fail-open policy lets players in during storage failures. Use
-`deny` only if you accept the risk of locking everyone out during an outage.
+With `gate.mode: enforce`, a plugin that cannot start refuses everyone until you
+fix it and restart, and one that cannot read setup state admits only players
+with the bypass permission.
 
 ## Development
 
