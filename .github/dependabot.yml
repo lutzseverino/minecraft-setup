@@ -1,4 +1,12 @@
 version: 2
+# Updates arrive in three pull requests: actions, node-and-rust, and maven.
+multi-ecosystem-groups:
+  # Tauri refuses to build unless its npm packages and crates move together.
+  node-and-rust:
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -6,33 +14,41 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore
+    groups:
+      actions:
+        patterns: ["*"]
+    # Repository Standards installs these as exact copies and updates them itself.
+    exclude-paths:
+      - .github/workflows/issue-contracts.yml
+      - .github/workflows/pr-metadata.yml
+      - .github/workflows/sandbox-image.yml
+      - .github/workflows/standards-update.yml
   - package-ecosystem: npm
-    directory: /protocol
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: chore
-  - package-ecosystem: npm
-    directory: /manager
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: chore
+    directories:
+      - /protocol
+      - /manager
+    multi-ecosystem-group: node-and-rust
+    patterns: ["*"]
   - package-ecosystem: cargo
     directory: /manager/src-tauri
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: chore
+    multi-ecosystem-group: node-and-rust
+    patterns: ["*"]
   - package-ecosystem: maven
-    directory: /publisher
+    directories:
+      - /publisher
+      - /admission
     schedule:
       interval: weekly
     commit-message:
       prefix: chore
-  - package-ecosystem: maven
-    directory: /admission
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: chore
+    groups:
+      maven:
+        patterns: ["*"]
+    ignore:
+      # The oldest Paper version each plugin supports, raised only on purpose.
+      - dependency-name: io.papermc.paper:paper-api
+      # Provided by that server, so it follows the supported Paper version.
+      - dependency-name: org.apache.logging.log4j:log4j-core
+      # Version 2 and later need a migration to a different API.
+      - dependency-name: com.networknt:json-schema-validator
+        update-types: ["version-update:semver-major"]
