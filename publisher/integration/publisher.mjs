@@ -38,7 +38,7 @@ export async function configure(dir, customCatalog, gamePort) {
   writeFileSync(
     join(data, "config.yml"),
     `profiles:
-  public-url: https://example.org${discovery}/profiles.json
+  public-url: https://example.org
   sources:
 ${expected.map((p) => `    - ${p.profileId}.json`).join("\n")}
 gate:

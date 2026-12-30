@@ -59,6 +59,13 @@ try {
   phase = "start Paper with AuthMe and LuckPerms";
   server = new Server(dir, resolve(java), port);
   await server.ready();
+  if (publisher) {
+    phase = "start Minecraft Setup Publisher";
+    const failure = server.lines.find((line) =>
+      line.includes("Could not start Minecraft Setup Publisher:"),
+    );
+    if (failure) throw new Error(failure);
+  }
   phase = null;
   if (publisher) await gateTest(server, publisher);
   else await selfTest(server);
