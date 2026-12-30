@@ -11,7 +11,7 @@ uses Paper 26.3, AuthMe 6.0.1 and LuckPerms. The setup publisher is optional.
 > [!WARNING]
 > Back up the vanilla whitelist before installing. Admission keeps it on and
 > empty. Each start records and removes every entry, including manual additions.
-> A failed start empties it too and lists the removed players in the server log.
+> A failed start empties it too. Entries it cannot record go to the server log.
 > If startup fails, nobody can join, even operators. Check the console, fix
 > the problem and restart.
 

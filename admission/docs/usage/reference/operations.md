@@ -73,7 +73,7 @@ Restart the server to run AuthMe again.
 
 Keep the vanilla whitelist on and empty. Admission enables it and records
 each removal before clearing it at startup. Manual entries are removed at
-the next start. A failed start may be unable to save the audit, so it lists
-the removed players in the server log instead. If Paper cannot load the plugin
+the next start. If startup fails before the audit is saved, the server log
+lists the removed players instead. If Paper cannot load the plugin
 at all, the empty whitelist keeps players out but vanilla operators can still
 join.
