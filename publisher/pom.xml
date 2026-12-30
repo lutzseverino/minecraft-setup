@@ -78,6 +78,11 @@
             <version>1.1</version>
         </dependency>
         <dependency>
+            <groupId>com.ibm.icu</groupId>
+            <artifactId>icu4j</artifactId>
+            <version>78.3</version>
+        </dependency>
+        <dependency>
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
             <version>1.5.6</version>
@@ -221,6 +226,10 @@
                                 <relocation>
                                     <pattern>org.erdtman</pattern>
                                     <shadedPattern>com.lutzseverino.minecraftsetup.libs.jcs</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>com.ibm.icu</pattern>
+                                    <shadedPattern>com.lutzseverino.minecraftsetup.libs.icu</shadedPattern>
                                 </relocation>
                                 <relocation>
                                     <pattern>com.networknt.schema</pattern>

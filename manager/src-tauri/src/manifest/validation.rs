@@ -237,15 +237,110 @@ fn validate_resource_source(
 }
 
 fn validate_direct_url(url: &str, source_is_loopback: bool) -> Result<(), String> {
-    let parsed = Url::parse(url).map_err(|_| "A direct resource URL is not valid.".to_string())?;
-    if !parsed.username().is_empty() || parsed.password().is_some() {
+    let invalid = "A direct resource URL is not valid.";
+    let Some((scheme @ ("http" | "https"), rest)) = url.split_once("://") else {
+        return Err(invalid.to_string());
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, tail) = rest.split_at(end);
+    if authority.contains('@') {
         return Err("Direct resource URLs must not contain a username or password.".to_string());
     }
-    if has_valid_authority(url, &parsed) && is_allowed_download(&parsed, source_is_loopback) {
+    if !valid_uri_tail(tail) {
+        return Err(invalid.to_string());
+    }
+    let host = direct_host(authority).ok_or(invalid)?;
+    if allowed_host(scheme, &host, source_is_loopback) {
         return Ok(());
     }
 
     Err("Direct resource URLs must use public HTTPS. Local URLs are only allowed for a local setup file.".to_string())
+}
+
+// Url::parse may strip controls, escape raw characters or retain broken escapes.
+// The schema requires URI characters and complete escapes in every component.
+fn valid_uri_component(value: &str, extra: &[u8]) -> bool {
+    let mut bytes = value.bytes();
+    while let Some(byte) = bytes.next() {
+        if byte == b'%' {
+            for _ in 0..2 {
+                if !bytes.next().is_some_and(|digit| digit.is_ascii_hexdigit()) {
+                    return false;
+                }
+            }
+        } else if !byte.is_ascii_alphanumeric()
+            && !b"-._~!$&'()*+,;=".contains(&byte)
+            && !extra.contains(&byte)
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_uri_tail(tail: &str) -> bool {
+    let (path_query, fragment) = tail.split_once('#').unwrap_or((tail, ""));
+    valid_uri_component(path_query, b":@/?") && valid_uri_component(fragment, b":@/?")
+}
+
+fn direct_host(authority: &str) -> Option<String> {
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) if !authority.ends_with(']') => (host, port),
+        _ => (authority, ""),
+    };
+    if !port.is_empty() {
+        if !port.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        port.parse::<u16>().ok()?;
+    }
+    if let Some(literal) = host.strip_prefix('[') {
+        let address = literal.strip_suffix(']')?.parse::<Ipv6Addr>().ok()?;
+        return Some(address.to_string());
+    }
+    if !valid_uri_component(host, b"") {
+        return None;
+    }
+    let domain = normalized_domain(host)?;
+    let name = domain.strip_suffix('.').unwrap_or(&domain);
+    let last = name.rsplit('.').next()?;
+    let numeric = !last.is_empty() && last.bytes().all(|b| b.is_ascii_digit());
+    let hex = last
+        .strip_prefix("0x")
+        .is_some_and(|digits| digits.bytes().all(|b| b.is_ascii_hexdigit()));
+    if numeric || hex {
+        // Require canonical dotted decimal before even the loopback exception.
+        return Some(host.parse::<Ipv4Addr>().ok()?.to_string());
+    }
+    Some(domain)
+}
+
+fn normalized_domain(host: &str) -> Option<String> {
+    let bytes = percent_encoding::percent_decode_str(host);
+    let decoded = bytes.decode_utf8().ok()?;
+    // Node's 16 KiB limit applies only to names sent through domain conversion.
+    let convert = host.contains('%')
+        || host.contains("xn-")
+        || host.bytes().any(|b| b.is_ascii_uppercase());
+    if convert && decoded.len() > 16 * 1024 {
+        return None;
+    }
+    // Node lowercases ASCII directly and checks bidi within each Unicode label.
+    let domain = if decoded.is_ascii() {
+        decoded.to_ascii_lowercase()
+    } else {
+        decoded
+            .split(['.', '\u{3002}', '\u{ff0e}', '\u{ff61}'])
+            .map(idna::domain_to_ascii)
+            .collect::<Result<Vec<_>, _>>()
+            .ok()?
+            .join(".")
+    };
+    let forbidden = |b| b <= b' ' || b == 127 || b"#%/:<>?@[\\]^|".contains(&b);
+    if domain.is_empty() || domain.bytes().any(forbidden) {
+        return None;
+    }
+    Some(domain)
 }
 
 fn validate_hash(hash: &str, length: usize, kind: &str, resource_id: &str) -> Result<(), String> {
@@ -341,10 +436,14 @@ pub(crate) fn is_allowed_download(url: &Url, allow_loopback: bool) -> bool {
     let Some(host) = url.host_str() else {
         return false;
     };
+    allowed_host(url.scheme(), host, allow_loopback)
+}
+
+fn allowed_host(scheme: &str, host: &str, allow_loopback: bool) -> bool {
     if is_loopback_host(host) {
-        return allow_loopback && matches!(url.scheme(), "http" | "https");
+        return allow_loopback && matches!(scheme, "http" | "https");
     }
-    url.scheme() == "https"
+    scheme == "https"
         && !host.strip_suffix('.').unwrap_or(host).ends_with(".local")
         && !literal_ip(host).is_some_and(is_non_public_ip)
 }

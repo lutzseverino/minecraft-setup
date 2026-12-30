@@ -68,6 +68,49 @@ mod tests {
     }
 
     #[test]
+    fn shared_direct_url_verdicts_and_fingerprints() {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct DirectUrls {
+            valid: Vec<DirectUrl>,
+            local_only: Vec<String>,
+            invalid: Vec<String>,
+        }
+
+        #[derive(Deserialize)]
+        struct DirectUrl {
+            url: String,
+            fingerprint: String,
+        }
+
+        let root = protocol_fixture_root();
+        let cases: DirectUrls =
+            serde_json::from_slice(&fs::read(root.join("direct-urls.json")).unwrap()).unwrap();
+        let template = fs::read(root.join("valid/address-fcdn.example.com.json")).unwrap();
+        let mut manifest: Value = serde_json::from_slice(&template).unwrap();
+        let mut check = |url: &str, remote: bool, local: bool| {
+            manifest["resources"][0]["source"]["url"] = Value::from(url);
+            let bytes = serde_json::to_vec(&manifest).unwrap();
+            let result = parse_manifest(&bytes, SOURCE_URL);
+            assert_eq!(result.is_ok(), remote, "remote: {url}");
+            let development = parse_manifest(&bytes, "http://127.0.0.1/manifest.json");
+            assert_eq!(development.is_ok(), local, "local: {url}");
+            result
+        };
+
+        for DirectUrl { url, fingerprint } in cases.valid {
+            let parsed = check(&url, true, true).unwrap();
+            assert_eq!(manifest_fingerprint(&parsed).unwrap(), fingerprint, "{url}");
+        }
+        for url in cases.local_only {
+            check(&url, false, true).unwrap_err();
+        }
+        for url in cases.invalid {
+            check(&url, false, false).unwrap_err();
+        }
+    }
+
+    #[test]
     fn conforms_to_the_shared_protocol_fixtures() {
         let fixture_root = protocol_fixture_root();
         let catalog: FixtureCatalog = serde_json::from_slice(

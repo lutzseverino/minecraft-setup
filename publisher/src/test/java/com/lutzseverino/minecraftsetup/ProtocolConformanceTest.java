@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.lutzseverino.minecraftsetup.application.ManifestUnavailableException;
 import com.lutzseverino.minecraftsetup.infrastructure.manifest.ProtocolManifestReader;
 import java.io.IOException;
@@ -19,7 +20,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
 
 class ProtocolConformanceTest {
   private static final Path ROOT = Path.of("../protocol/fixtures/v1");
@@ -29,6 +32,32 @@ class ProtocolConformanceTest {
   private record Valid(String path, String fingerprint) {}
 
   private record Invalid(String path, String error) {}
+
+  private record DirectUrls(List<DirectUrl> valid, List<String> localOnly, List<String> invalid) {}
+
+  private record DirectUrl(String url, String fingerprint) {}
+
+  @Test
+  void directUrls(@TempDir Path temp) throws IOException {
+    var json = new ObjectMapper();
+    var cases = json.readValue(ROOT.resolve("direct-urls.json").toFile(), DirectUrls.class);
+    var manifest = json.readTree(ROOT.resolve("valid/address-fcdn.example.com.json").toFile());
+    var source = (ObjectNode) manifest.at("/resources/0/source");
+    Path path = temp.resolve("manifest.json");
+    var reader = new ProtocolManifestReader(path);
+    for (DirectUrl test : cases.valid()) {
+      source.put("url", test.url());
+      json.writeValue(path.toFile(), manifest);
+      var accepted = assertDoesNotThrow(reader::read, test.url());
+      assertEquals(test.fingerprint(), accepted.fingerprint().value(), test.url());
+    }
+    for (String url :
+        Stream.concat(cases.invalid().stream(), cases.localOnly().stream()).toList()) {
+      source.put("url", url);
+      json.writeValue(path.toFile(), manifest);
+      assertThrows(ManifestUnavailableException.class, reader::read, url);
+    }
+  }
 
   @TestFactory
   List<DynamicTest> conformsToSharedProtocolFixtures() throws IOException {
