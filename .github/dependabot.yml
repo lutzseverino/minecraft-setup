@@ -29,6 +29,10 @@ updates:
       - /manager
     multi-ecosystem-group: node-and-rust
     patterns: ["*"]
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1 only, so npm ci fails.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
   - package-ecosystem: cargo
     directory: /manager/src-tauri
     multi-ecosystem-group: node-and-rust
