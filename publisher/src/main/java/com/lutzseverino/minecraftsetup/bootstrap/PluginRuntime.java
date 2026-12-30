@@ -93,7 +93,7 @@ final class PluginRuntime implements AutoCloseable {
       // Redemptions use this same lock. Drain saves before reading the file and
       // retire the old writer before a waiting request can save to it.
       synchronized (manifests) {
-        var compliance = new JsonComplianceRepository(recordsPath);
+        var compliance = new JsonComplianceRepository(recordsPath, previous != null);
         var loginGate = new LoginGateService(policy, manifests, compliance, challengeIssuer);
         var attestations = new AttestationService(challenges, compliance, manifests, clock);
         String bypass = settings.gate().bypassPermission();

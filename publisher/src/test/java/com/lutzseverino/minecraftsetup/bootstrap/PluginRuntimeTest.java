@@ -2,6 +2,7 @@ package com.lutzseverino.minecraftsetup.bootstrap;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -153,6 +154,15 @@ class PluginRuntimeTest {
   void unreadableComplianceKeepsRunningSetup() throws Exception {
     Files.createDirectories(root.resolve("state"));
     Files.writeString(root.resolve("state/compliance.json"), "invalid json");
+    failedReload(RepositoryException.class);
+  }
+
+  @Test
+  void unknownComplianceFileExistenceKeepsRunningSetup() throws Exception {
+    Path file = Files.createDirectories(root.resolve("state")).resolve("compliance.json");
+    Files.createSymbolicLink(file, file.getFileName());
+    assertFalse(Files.exists(file));
+    assertFalse(Files.notExists(file));
     failedReload(RepositoryException.class);
   }
 
