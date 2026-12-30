@@ -5,6 +5,8 @@ multi-ecosystem-groups:
   node-and-rust:
     schedule:
       interval: weekly
+    commit-message:
+      prefix: chore
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -27,14 +29,10 @@ updates:
       - /manager
     multi-ecosystem-group: node-and-rust
     patterns: ["*"]
-    commit-message:
-      prefix: chore
   - package-ecosystem: cargo
     directory: /manager/src-tauri
     multi-ecosystem-group: node-and-rust
     patterns: ["*"]
-    commit-message:
-      prefix: chore
   - package-ecosystem: maven
     directories:
       - /publisher
