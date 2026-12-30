@@ -33,14 +33,15 @@ Development installers for Apple Silicon and Intel macOS, Windows, and Linux are
 available on the [GitHub Releases page](https://github.com/lutzseverino/minecraft-setup-manager/releases).
 The normal Minecraft Launcher must already be installed.
 
-Because builds are not yet notarized or publisher-signed, the operating system
-may show a security warning. Do not bypass a warning for a file obtained outside
-this repository.
+[Verify the download](docs/usage/reference/application-updates.md#release-contract)
+before installing. Do not bypass a security warning for a file obtained outside
+the official releases.
 
 Updater-enabled desktop builds check for a newer application version in the
 background. They do not download or install it until you review the version and
-choose **Update and restart**. The published `v0.1.3` build predates this support,
-so installing the first updater-enabled release is a one-time manual bootstrap.
+choose **Update and restart**. If you use `v0.1.3` or `v0.1.4`, plan to install
+the first release on the [new update channel](docs/usage/reference/application-updates.md#bootstrap-state)
+manually.
 
 ## Server Contract
 

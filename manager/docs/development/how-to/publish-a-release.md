@@ -1,37 +1,18 @@
 # Publish an Application Release
 
-Use this guide to select the application updater trust root, configure protected
+Use this guide to verify the existing updater key, configure protected
 release secrets, publish a tagged prerelease, and verify the update channel.
 
 ## Steps
 
 Run commands from `manager/`. Follow the [shared release gates](../../../../docs/development/component-releases.md) before any publication.
 
-1. Generate the updater key once on a trusted offline or operator-controlled
-   computer. Choose and retain a strong password when prompted.
+1. Confirm custody of the private key matching the public key in
+   `src-tauri/tauri.release.conf.json`. Exercise recovery of the key and its
+   password from secure backups before continuing. Never commit the private
+   key, its password, `.env` files, certificates, or credentials.
 
-   ```bash
-   mkdir -p ~/.tauri
-   npm run tauri signer generate -- -w ~/.tauri/minecraft-setup-manager.key
-   ```
-
-2. Back up `minecraft-setup-manager.key`, its password, and the generated public
-   key in separate durable secure storage. Do not continue until recovery has
-   been exercised. Losing the private key prevents shipping updates to clients
-   that trust it.
-
-3. Record only the public key in the repository, then review the diff.
-
-   ```bash
-   npm run set:updater-public-key -- ~/.tauri/minecraft-setup-manager.key.pub
-   npm run check:updater-config:release
-   git diff -- src-tauri/tauri.release.conf.json
-   ```
-
-   Commit the public key before the first updater-enabled release. Never add the
-   private key, its password, `.env` files, certificates, or credentials.
-
-4. In GitHub repository settings, create a `release` environment. Store the
+2. In GitHub repository settings, create a `release` environment. Store the
    private key content as `TAURI_SIGNING_PRIVATE_KEY` and the password as
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` environment secrets. Prefer a required
    reviewer and restrict deployment to version tags. GitHub documents
@@ -45,12 +26,12 @@ Run commands from `manager/`. Follow the [shared release gates](../../../../docs
    gh secret set --env release TAURI_SIGNING_PRIVATE_KEY_PASSWORD
    ```
 
-5. Enable GitHub immutable releases, protect `manager-v*` tag creation with a repository
+3. Enable GitHub immutable releases, protect `manager-v*` tag creation with a repository
    ruleset, and require review for changes to the release workflow, updater
    public key, and update-channel tooling. Updater signing does not protect a
    workflow that an attacker can change before a trusted tag is built.
 
-6. Set the next application version consistently in `package.json`,
+4. Set the next application version consistently in `package.json`,
    `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`. Run the complete local
    checks before tagging:
 
@@ -63,11 +44,13 @@ Run commands from `manager/`. Follow the [shared release gates](../../../../docs
    cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
    ```
 
-7. Create and push the matching tag. For version `0.1.4`:
+5. Create and push the matching tag for the new version.
 
    ```bash
-   git tag manager-v0.1.4
-   git push origin manager-v0.1.4
+   version=$(node -p "require('./package.json').version")
+   tag="manager-v$version"
+   git tag "$tag"
+   git push origin "$tag"
    ```
 
    The workflow validates first, builds signed updater artifacts for every
@@ -78,13 +61,15 @@ Run commands from `manager/`. Follow the [shared release gates](../../../../docs
 ## Verification
 
 1. Confirm the GitHub release is public, still marked **Pre-release**, and has
-   each native installer plus its matching `.sig` asset.
-2. Open the raw update-channel URL from the
-   [application update reference](../../usage/reference/application-updates.md). Confirm
-   its version matches the release and it contains all five installer-aware
-   platform keys.
-3. Install the previous updater-enabled release on each supported target, open
-   it, and confirm it discovers the candidate without blocking the setup wizard.
+   the [installers, updater artifacts and signatures](../../usage/reference/application-updates.md#release-contract).
+   Record the asset names and GitHub SHA-256 digests for native acceptance.
+2. Check that the channel serves the release's `latest.json` with the correct
+   version, five installer-aware keys and matching signatures.
+3. Install the previous updater-enabled release that reads this channel.
+   If none exists, install the new release manually as the
+   [baseline for its successor](../../usage/reference/application-updates.md#bootstrap-state).
+   Defer steps 4 and 5 until then. Otherwise, confirm the
+   previous release discovers the candidate without blocking the setup wizard.
 4. Choose **Later** and confirm nothing downloads. Reopen the update surface,
    choose **Update and restart**, observe progress, and confirm the reopened app
    reports the new version as current.
@@ -97,8 +82,6 @@ Run commands from `manager/`. Follow the [shared release gates](../../../../docs
 
 ## Notes
 
-- Historical source `v0.1.3` cannot update itself. Install the first updater-enabled release
-  manually, then use that build as the baseline for its successor.
 - Key rotation requires a transition release signed by the old private key and
   embedding the new public key. Do not replace the configured key without that
   migration.

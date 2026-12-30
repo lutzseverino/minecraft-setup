@@ -19,10 +19,8 @@
 14. Stable SKlauncher 3.2 adapter implementation, live workspace-presence
     enforcement, and isolated 3.2.18 clean-launcher round-trip validation for
     the standard Minecraft workspace.
-15. Prepared consent-driven application update discovery, mandatory artifact
-    signature verification, progress feedback, installation, relaunch, and a
-    prerelease-compatible update channel with rollback-safe promotion. Operator
-    key selection and the first publication remain before operational enablement.
+15. Published [the first updater-enabled release](application-updates.md#bootstrap-state)
+    with the selected public key, signed artifacts and consent before installation.
 
 ## Known Gaps
 
@@ -38,7 +36,12 @@
    failures between individually atomic steps.
 6. Add recognized publisher signing and macOS notarization before treating the
    published development binaries as production-ready.
-7. Exercise the first real updater-enabled release-to-release transition on
-   macOS Apple Silicon and Intel, Windows NSIS, Linux AppImage, and Linux DEB.
-   `v0.1.3` cannot be the baseline because it has no embedded updater key or
-   published signatures.
+7. Demonstrate a native update on all five packages from a
+   [compatible baseline](application-updates.md#bootstrap-state).
+
+## Launcher Evidence
+
+The six [launcher combinations](launcher-validation.md) pair Windows, macOS
+and Linux with the official Minecraft Launcher and SKlauncher. For the current
+target, Linux with SKlauncher has partial evidence and the other five are
+unprobed. SKlauncher 4.0 is unsupported.
