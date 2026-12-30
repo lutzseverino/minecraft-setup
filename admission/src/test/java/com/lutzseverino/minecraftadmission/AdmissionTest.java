@@ -12,6 +12,7 @@ import com.lutzseverino.minecraftadmission.infrastructure.MessageCatalogReader;
 import com.lutzseverino.minecraftadmission.infrastructure.RecordFile;
 import com.lutzseverino.minecraftadmission.platform.bukkit.AdmissionListener;
 import com.lutzseverino.minecraftadmission.platform.bukkit.Messages;
+import com.lutzseverino.minecraftadmission.platform.bukkit.Whitelist;
 import java.io.*;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
@@ -22,6 +23,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.*;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Server;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -428,6 +431,42 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
     assertNull(configure(socket, code));
     assertEquals("invite.accepted", login());
     assertEquals(alex, file.load().members().get(alex.id()).player());
+  }
+
+  @Test
+  void anUnsavedWhitelistRemovalFailsTheStart() {
+    var file = new HashSet<>(Set.of(alex.id()));
+    var memory = new HashSet<>(file);
+    var writable = new AtomicBoolean();
+    var loader = Server.class.getClassLoader();
+    var entry =
+        Proxy.newProxyInstance(
+            loader,
+            new Class<?>[] {OfflinePlayer.class},
+            (proxy, method, args) -> {
+              if (method.getName().equals("isWhitelisted")) return memory.contains(alex.id());
+              assertEquals("setWhitelisted", method.getName());
+              memory.remove(alex.id());
+              if (writable.get()) file.remove(alex.id());
+              return null;
+            });
+    var server =
+        (Server)
+            Proxy.newProxyInstance(
+                loader,
+                new Class<?>[] {Server.class},
+                (proxy, method, args) -> {
+                  if (method.getName().equals("getOfflinePlayer")) return entry;
+                  assertEquals("reloadWhitelist", method.getName());
+                  memory.clear();
+                  memory.addAll(file);
+                  return null;
+                });
+    var players = new Whitelist(server, null);
+    assertThrows(IllegalStateException.class, () -> players.removeFromWhitelist(alex));
+    writable.set(true);
+    assertDoesNotThrow(() -> players.removeFromWhitelist(alex));
+    assertTrue(file.isEmpty());
   }
 
   ProfileWhitelistVerifyEvent verification(Person person, boolean listed, boolean op) {

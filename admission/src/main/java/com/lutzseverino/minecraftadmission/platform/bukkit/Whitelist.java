@@ -16,6 +16,8 @@ public record Whitelist(Server server, Messages messages) implements Admission.P
   public void removeFromWhitelist(Person player) {
     var entry = server.getOfflinePlayer(player.id());
     entry.setWhitelisted(false);
+    // Paper only logs a failed save, so read the file back before trusting the removal.
+    server.reloadWhitelist();
     if (entry.isWhitelisted()) throw new IllegalStateException("Could not remove " + player.name());
   }
 
