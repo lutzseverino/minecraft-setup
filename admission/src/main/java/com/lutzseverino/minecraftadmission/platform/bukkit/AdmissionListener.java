@@ -15,18 +15,29 @@ import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.util.*;
 import net.kyori.adventure.key.Key;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.PluginDisableEvent;
 
 public final class AdmissionListener implements Listener {
+  public interface Accounts {
+    boolean enabled();
+
+    boolean authenticated(Player player);
+
+    void unregister(Player player);
+  }
+
   private static final Key SUBMIT = Key.key("minecraftadmission", "submit");
   private final Admission admission;
   private final Sessions sessions;
-  private final AuthMeAdapter auth;
+  private final Accounts auth;
   private final Messages messages;
 
-  public AdmissionListener(Admission admission, AuthMeAdapter auth, Messages messages) {
+  public AdmissionListener(Admission admission, Accounts auth, Messages messages) {
     this.admission = admission;
     this.sessions = new Sessions(admission);
     this.auth = auth;
@@ -37,7 +48,10 @@ public final class AdmissionListener implements Listener {
   public void verify(ProfileWhitelistVerifyEvent event) {
     String reason;
     try {
-      reason = admission.refusal(Objects.requireNonNull(event.getPlayerProfile().getId()));
+      reason =
+          auth.enabled()
+              ? admission.refusal(Objects.requireNonNull(event.getPlayerProfile().getId()))
+              : "invite.unavailable";
     } catch (RuntimeException e) {
       reason = "invite.unavailable";
     }
@@ -53,12 +67,14 @@ public final class AdmissionListener implements Listener {
     String reason;
     try {
       reason =
-          sessions.configure(
-              connection.getProfile().getId(),
-              connection.getAddress(),
-              connection,
-              connection::isConnected,
-              () -> connection.getAudience().showDialog(dialog(locale)));
+          !auth.enabled()
+              ? "invite.unavailable"
+              : sessions.configure(
+                  connection.getProfile().getId(),
+                  connection.getAddress(),
+                  connection,
+                  connection::isConnected,
+                  () -> connection.getAudience().showDialog(dialog(locale)));
     } catch (RuntimeException e) {
       reason = "invite.unavailable";
     }
@@ -80,6 +96,24 @@ public final class AdmissionListener implements Listener {
     var button =
         ActionButton.builder(submit).action(DialogAction.customClick(SUBMIT, null)).build();
     return Dialog.create(factory -> factory.empty().base(base).type(DialogType.notice(button)));
+  }
+
+  // AuthMe can stop after a connection passed the earlier checks.
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void join(PlayerJoinEvent event) {
+    if (!auth.enabled()) kick(event.getPlayer(), "invite.unavailable");
+  }
+
+  // This fires while AuthMe still runs. Afterwards nothing makes these players sign in.
+  @EventHandler
+  public void disabled(PluginDisableEvent event) {
+    var plugin = event.getPlugin();
+    if (plugin.getName().equals("AuthMe")) kickUnauthenticated(plugin.getServer());
+  }
+
+  public void kickUnauthenticated(Server server) {
+    for (var player : List.copyOf(server.getOnlinePlayers()))
+      if (!auth.authenticated(player)) kick(player, "invite.unavailable");
   }
 
   @EventHandler

@@ -3,6 +3,7 @@ package com.lutzseverino.minecraftadmission.platform.bukkit;
 import com.lutzseverino.minecraftadmission.application.Admission;
 import com.lutzseverino.minecraftadmission.domain.Records.Person;
 import java.util.*;
+import java.util.logging.Logger;
 import org.bukkit.Server;
 
 public record Whitelist(Server server, Messages messages) implements Admission.Players {
@@ -10,6 +11,14 @@ public record Whitelist(Server server, Messages messages) implements Admission.P
     return server.getWhitelistedPlayers().stream()
         .map(p -> new Person(p.getUniqueId(), Objects.requireNonNullElse(p.getName(), "unknown")))
         .toList();
+  }
+
+  /** Empties the whitelist when no audit can be saved, leaving the log as its only record. */
+  public void empty(Logger log) {
+    for (var player : entries()) {
+      log.warning("Removing " + player.name() + " (" + player.id() + ") from the whitelist.");
+      removeFromWhitelist(player);
+    }
   }
 
   @Override

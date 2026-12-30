@@ -10,6 +10,7 @@ import java.util.Map;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.*;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MinecraftAdmissionPlugin extends JavaPlugin {
@@ -42,7 +43,6 @@ public final class MinecraftAdmissionPlugin extends JavaPlugin {
       getCommand("invite").setExecutor(new InviteCommand(new Commands(admission), auth, messages));
     } catch (Exception | LinkageError failure) {
       HandlerList.unregisterAll(this);
-      getServer().getPluginManager().registerEvents(new Refusal(messages), this);
       getLogger()
           .severe(
               "Could not "
@@ -50,6 +50,18 @@ public final class MinecraftAdmissionPlugin extends JavaPlugin {
                   + ": "
                   + failure.toString().lines().findFirst().orElseThrow()
                   + ". Nobody can join until you fix this and restart the server.");
+      refuseEveryone(this, messages);
+    }
+  }
+
+  public static void refuseEveryone(Plugin plugin, Messages messages) {
+    var server = plugin.getServer();
+    server.getPluginManager().registerEvents(new Refusal(messages), plugin);
+    // If Paper cannot load this plugin next time, only an empty whitelist keeps players out.
+    try {
+      new Whitelist(server, messages).empty(plugin.getLogger());
+    } catch (RuntimeException unsaved) {
+      plugin.getLogger().severe("Could not empty the whitelist: " + unsaved.getMessage());
     }
   }
 

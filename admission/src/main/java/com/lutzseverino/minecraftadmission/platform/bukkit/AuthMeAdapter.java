@@ -8,7 +8,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.plugin.Plugin;
 
-public final class AuthMeAdapter {
+public final class AuthMeAdapter implements AdmissionListener.Accounts {
   private final Plugin owner;
   private final Plugin authMe;
   private final PlayerEvent login;
@@ -89,6 +89,12 @@ public final class AuthMeAdapter {
     registration.register(owner, listener, listener::registered);
   }
 
+  @Override
+  public boolean enabled() {
+    return authMe.isEnabled();
+  }
+
+  @Override
   public boolean authenticated(Player candidate) {
     try {
       return authMe.isEnabled()
@@ -99,6 +105,7 @@ public final class AuthMeAdapter {
     }
   }
 
+  @Override
   public void unregister(Player player) {
     try {
       unregister.invoke(api, player);
