@@ -319,9 +319,8 @@ fn normalized_domain(host: &str) -> Option<String> {
     let bytes = percent_encoding::percent_decode_str(host);
     let decoded = bytes.decode_utf8().ok()?;
     // Node's 16 KiB limit applies only to names sent through domain conversion.
-    let convert = host.contains('%')
-        || host.contains("xn-")
-        || host.bytes().any(|b| b.is_ascii_uppercase());
+    let convert =
+        host.contains('%') || host.contains("xn-") || host.bytes().any(|b| b.is_ascii_uppercase());
     if convert && decoded.len() > 16 * 1024 {
         return None;
     }
