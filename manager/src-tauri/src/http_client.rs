@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::{Read, Write};
-use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
+use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::Path;
 use std::time::Duration;
 
@@ -9,6 +9,8 @@ use reqwest::redirect::{Action, Attempt, Policy};
 use reqwest::Url;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+
+use crate::manifest::validation::{is_allowed_download, is_loopback_host, is_non_public_ip};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -130,7 +132,7 @@ fn redirect_policy(attempt: Attempt<'_>) -> Action {
         .previous()
         .last()
         .is_some_and(|previous| has_same_origin(previous, attempt.url()));
-    if same_origin && is_allowed_url(attempt.url()) {
+    if same_origin && is_allowed_download(attempt.url(), true) {
         attempt.follow()
     } else {
         attempt.error("redirected outside the secure download origin")
@@ -140,7 +142,7 @@ fn redirect_policy(attempt: Attempt<'_>) -> Action {
 fn validate_url(url: &str) -> Result<(), String> {
     let parsed = Url::parse(url).map_err(|_| "The download URL is not valid.".to_string())?;
 
-    if is_allowed_url(&parsed) {
+    if is_allowed_download(&parsed, true) {
         Ok(())
     } else {
         Err("Downloads must use HTTPS. HTTP is only allowed for this computer.".to_string())
@@ -156,6 +158,7 @@ fn prepare_url(value: &str) -> Result<(Url, Vec<SocketAddr>), String> {
     let port = url
         .port_or_known_default()
         .ok_or_else(|| "The network URL has no usable port.".to_string())?;
+    let host = host.trim_matches(['[', ']']);
     let addresses = (host, port)
         .to_socket_addrs()
         .map_err(|_| "The server address could not be found.".to_string())?
@@ -164,50 +167,28 @@ fn prepare_url(value: &str) -> Result<(Url, Vec<SocketAddr>), String> {
         return Err("The server address did not resolve to a network address.".to_string());
     }
 
-    let loopback_target = is_loopback_host(host);
-    let unsafe_address = addresses.iter().any(|address| {
-        if loopback_target {
-            !address.ip().is_loopback()
-        } else {
-            crate::manifest::validation::is_non_public_ip(address.ip())
-        }
-    });
-    if unsafe_address {
+    if !allows_resolved_addresses(host, &addresses) {
         return Err("The server address resolved to a private or local network.".to_string());
     }
 
     Ok((url, addresses))
 }
 
-fn is_allowed_url(url: &Url) -> bool {
-    match url.scheme() {
-        "https" => url
-            .host_str()
-            .is_some_and(|host| is_loopback_host(host) || !is_explicitly_non_public_host(host)),
-        "http" => url.host_str().is_some_and(is_loopback_host),
-        _ => false,
-    }
+fn allows_resolved_addresses(host: &str, addresses: &[SocketAddr]) -> bool {
+    let loopback_target = is_loopback_host(host);
+    addresses.iter().all(|address| {
+        if loopback_target {
+            address.ip().is_loopback()
+        } else {
+            !is_non_public_ip(address.ip())
+        }
+    })
 }
 
 fn has_same_origin(left: &Url, right: &Url) -> bool {
     left.scheme() == right.scheme()
         && left.host_str() == right.host_str()
         && left.port_or_known_default() == right.port_or_known_default()
-}
-
-fn is_loopback_host(host: &str) -> bool {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    host.eq_ignore_ascii_case("localhost")
-        || host.ends_with(".localhost")
-        || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
-}
-
-fn is_explicitly_non_public_host(host: &str) -> bool {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    host.ends_with(".local")
-        || host
-            .parse::<IpAddr>()
-            .is_ok_and(crate::manifest::validation::is_non_public_ip)
 }
 
 fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> String {
@@ -270,6 +251,19 @@ mod tests {
 
         assert!(has_same_origin(&source, &same_origin));
         assert!(!has_same_origin(&source, &other_origin));
+    }
+
+    #[test]
+    fn checks_resolved_addresses_against_the_public_prefixes() {
+        let host = "cdn.example.com";
+        let public = "192.0.0.9:443".parse().unwrap();
+        let mapped = "[::ffff:8.8.8.8]:443".parse().unwrap();
+        assert!(allows_resolved_addresses(host, &[public, mapped]));
+
+        let shared = "[::ffff:100.64.0.1]:443".parse().unwrap();
+        let documentation = "[2001:db8::1]:443".parse().unwrap();
+        assert!(!allows_resolved_addresses(host, &[public, shared]));
+        assert!(!allows_resolved_addresses(host, &[documentation]));
     }
 
     #[test]

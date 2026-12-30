@@ -68,9 +68,8 @@ A manifest using loader `none` MUST NOT contain mod resources.
 
 ## Direct Resources
 
-A direct resource MUST use public HTTPS and MUST NOT embed credentials. Literal
-loopback HTTP or HTTPS MAY be accepted only in an explicit local-development
-mode when the manifest itself was loaded from literal loopback.
+A direct resource MUST satisfy the [public download address rules](public-addresses.md)
+for HTTPS, credentials, host classification and literal loopback development.
 
 At least one SHA-256 or SHA-512 digest is required. If both are present, both
 MUST match the downloaded bytes. Hash text MUST use lowercase hexadecimal.

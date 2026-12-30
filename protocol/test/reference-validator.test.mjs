@@ -73,3 +73,37 @@ function manifest() {
     resources: [],
   };
 }
+
+test("local development permits only literal loopback as an exception", () => {
+  const value = manifest();
+  const source = { kind: "direct", url: "" };
+  value.resources.push({
+    id: "options",
+    name: "Options",
+    resourceType: "config",
+    target: "config",
+    fileName: "options.json",
+    source,
+    hashes: { sha256: "0".repeat(64) },
+  });
+  const development = { allowLocalDevelopment: true };
+  for (const host of ["localhost", "Dev.Localhost.", "127.42.0.1", "[::1]"]) {
+    for (const scheme of ["http", "https"]) {
+      source.url = `${scheme}://${host}:8080/x`;
+      assert.equal(validate(value).valid, false, source.url);
+      assert.equal(validate(value, development).valid, true, source.url);
+    }
+  }
+  for (const url of [
+    "https://10.0.0.1/x",
+    "http://server.local/x",
+    "https://[fc00::1]/x",
+    "http://8.8.8.8/x",
+    "https://127.1/x",
+    "https://user@localhost/x",
+    "https://[::ffff:127.0.0.1]/x",
+  ]) {
+    source.url = url;
+    assert.equal(validate(value, development).valid, false, url);
+  }
+});

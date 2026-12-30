@@ -1,5 +1,23 @@
 # Protocol changes
 
+## 1.3.0
+
+- Defined [public download addresses](spec/v1/public-addresses.md) for
+  direct resources and profile discovery. DNS names starting with `fc` or
+  `fd` are accepted. A trailing dot no longer bypasses the restrictions
+  on `localhost`, its subdomains and `*.local`.
+- Reject unparseable URLs, noncanonical IPv4 (including abbreviated,
+  integer, hexadecimal, octal, trailing-dot and encoded forms), IPv6 zones
+  and multicast. The pinned tables now reject previously missed special
+  ranges including shared, benchmarking and documentation space, and
+  preserve public exceptions such as `192.0.0.9` and `192.0.0.10`.
+  Unlisted IPv6 outside `2000::/3` is rejected. IPv4-mapped addresses
+  follow their embedded IPv4 verdict.
+- Development mode permits only literal loopback as an exception. Private
+  and link-local addresses and `*.local` no longer qualify.
+- `schemaVersion` stays 1. RFC 8785 canonicalization, SHA-256 fingerprints
+  and all existing fixture expectations are unchanged.
+
 ## 1.2.0
 
 - Added optional [approved profile discovery](spec/v1/profile-index.md) and a

@@ -241,13 +241,7 @@ fn validate_direct_url(url: &str, source_is_loopback: bool) -> Result<(), String
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err("Direct resource URLs must not contain a username or password.".to_string());
     }
-    let loopback = is_loopback_parsed_url(&parsed);
-    let non_public = is_non_public_parsed_url(&parsed);
-
-    if parsed.scheme() == "https" && !non_public {
-        return Ok(());
-    }
-    if source_is_loopback && loopback && matches!(parsed.scheme(), "http" | "https") {
+    if has_valid_authority(url, &parsed) && is_allowed_download(&parsed, source_is_loopback) {
         return Ok(());
     }
 
@@ -312,30 +306,47 @@ fn validate_server_address(value: &str, label: &str) -> Result<(), String> {
 
 fn is_loopback_url(url: &str) -> Result<bool, String> {
     let parsed = Url::parse(url).map_err(|_| "The setup file URL is not valid.".to_string())?;
-    Ok(is_loopback_parsed_url(&parsed))
+    let loopback = parsed.host_str().is_some_and(is_loopback_host);
+    Ok(loopback && has_valid_authority(url, &parsed))
 }
 
-fn is_loopback_parsed_url(url: &Url) -> bool {
+// URL parsing normalizes abbreviated, encoded and non-decimal IPv4 spellings.
+// Compare the original host before allowing even a development exception.
+fn has_valid_authority(value: &str, parsed: &Url) -> bool {
+    let Some(("http" | "https", rest)) = value.split_once("://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    host.parse::<Ipv4Addr>().is_err() || authority.split(':').next() == Some(host)
+}
+
+pub(crate) fn is_loopback_host(host: &str) -> bool {
+    let name = host.strip_suffix('.').unwrap_or(host);
+    name.eq_ignore_ascii_case("localhost")
+        || name.ends_with(".localhost")
+        || literal_ip(host).is_some_and(|ip| ip.is_loopback())
+}
+
+fn literal_ip(host: &str) -> Option<IpAddr> {
+    host.trim_matches(['[', ']']).parse().ok()
+}
+
+pub(crate) fn is_allowed_download(url: &Url, allow_loopback: bool) -> bool {
     let Some(host) = url.host_str() else {
         return false;
     };
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    if host.eq_ignore_ascii_case("localhost") || host.ends_with(".localhost") {
-        return true;
+    if is_loopback_host(host) {
+        return allow_loopback && matches!(url.scheme(), "http" | "https");
     }
-
-    host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
-}
-
-fn is_non_public_parsed_url(url: &Url) -> bool {
-    let Some(host) = url.host_str() else {
-        return true;
-    };
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    host.eq_ignore_ascii_case("localhost")
-        || host.ends_with(".localhost")
-        || host.ends_with(".local")
-        || host.parse::<IpAddr>().is_ok_and(is_non_public_ip)
+    url.scheme() == "https"
+        && !host.strip_suffix('.').unwrap_or(host).ends_with(".local")
+        && !literal_ip(host).is_some_and(is_non_public_ip)
 }
 
 pub(crate) fn is_non_public_ip(ip: IpAddr) -> bool {
@@ -345,22 +356,45 @@ pub(crate) fn is_non_public_ip(ip: IpAddr) -> bool {
     }
 }
 
+// Only prefixes changing the enclosing verdict in protocol/spec/v1/public-addresses.md.
 fn is_non_public_ipv4(ip: Ipv4Addr) -> bool {
-    ip.is_private()
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || ip.is_broadcast()
-        || ip.is_documentation()
-        || ip.is_unspecified()
-        || ip.is_multicast()
+    if let [192, 0, 0, last] = ip.octets() {
+        return !matches!(last, 9 | 10);
+    }
+    matches!(
+        ip.octets(),
+        [0 | 10 | 127 | 224..=255, ..]
+            | [100, 64..=127, ..]
+            | [169, 254, ..]
+            | [172, 16..=31, ..]
+            | [192, 0, 2, _]
+            | [192, 88, 99, _]
+            | [192, 168, ..]
+            | [198, 18 | 19, ..]
+            | [198, 51, 100, _]
+            | [203, 0, 113, _]
+    )
 }
 
 fn is_non_public_ipv6(ip: Ipv6Addr) -> bool {
-    ip.is_loopback()
-        || ip.is_unspecified()
-        || ip.is_unique_local()
-        || ip.is_unicast_link_local()
-        || ip.is_multicast()
+    if let Some(mapped) = ip.to_ipv4_mapped() {
+        return is_non_public_ipv4(mapped);
+    }
+    let segments = ip.segments();
+    if matches!(
+        segments,
+        [0x64, 0xff9b, 0, 0, 0, 0, ..]
+            | [0x2001, 1, 0, 0, 0, 0, 0, 1..=3]
+            | [0x2001, 3 | 0x20..=0x3f, ..]
+            | [0x2001, 4, 0x112, ..]
+    ) {
+        return false;
+    }
+    let [first, second, ..] = segments;
+    !(0x2000..=0x3fff).contains(&first)
+        || (first == 0x2001 && (second < 0x200 || second == 0xdb8))
+        || first == 0x2002
+        || (first == 0x3fff && second < 0x1000)
 }
 
 #[cfg(test)]
@@ -436,6 +470,38 @@ mod tests {
         };
 
         assert!(validate_manifest(&manifest, "http://127.0.0.1:8080/manifest.json").is_ok());
+    }
+
+    #[test]
+    fn only_literal_loopback_gets_the_development_exception() {
+        let mut manifest = manifest();
+        let local = "http://Dev.Localhost.:8080/manifest.json";
+        for url in [
+            "http://localhost/x",
+            "https://cdn.localhost./x",
+            "http://127.42.0.1/x",
+            "https://[::1]/x",
+        ] {
+            manifest.resources[0].source = ManifestResourceSource::Direct {
+                url: url.to_string(),
+            };
+            assert!(validate_manifest(&manifest, local).is_ok(), "{url}");
+            assert!(validate_manifest(&manifest, "https://example.com/x").is_err());
+        }
+        for url in [
+            "http://server.local/x",
+            "https://10.0.0.1/x",
+            "https://[fc00::1]/x",
+            "http://8.8.8.8/x",
+            "https://127.1/x",
+            "https://user@localhost/x",
+            "https://[::ffff:127.0.0.1]/x",
+        ] {
+            manifest.resources[0].source = ManifestResourceSource::Direct {
+                url: url.to_string(),
+            };
+            assert!(validate_manifest(&manifest, local).is_err(), "{url}");
+        }
     }
 
     #[test]

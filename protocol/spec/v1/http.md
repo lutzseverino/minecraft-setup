@@ -43,6 +43,6 @@ Manifest endpoints MUST NOT require credentials in the URL. Redirects SHOULD be
 avoided. Consumers MUST bound redirect count and reject any redirect that changes
 origin, weakens HTTPS, embeds credentials, or targets a non-public address.
 
-Literal loopback HTTP MAY be accepted for integration testing. Private-network,
-link-local, multicast, `.local`, and loopback destinations are not public
-publication targets.
+Consumers MUST use the [public download address rules](public-addresses.md)
+to identify non-public destinations, including redirect targets and resolved
+addresses. Literal loopback HTTP MAY be accepted for integration testing.
