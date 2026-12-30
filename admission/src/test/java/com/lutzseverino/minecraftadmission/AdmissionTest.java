@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.lutzseverino.minecraftadmission.application.*;
+import com.lutzseverino.minecraftadmission.bootstrap.MinecraftAdmissionPlugin;
 import com.lutzseverino.minecraftadmission.bootstrap.MinecraftAdmissionPlugin.Refusal;
 import com.lutzseverino.minecraftadmission.domain.*;
 import com.lutzseverino.minecraftadmission.domain.Records.*;
@@ -22,9 +23,15 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.logging.*;
+import net.kyori.adventure.text.Component;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
+import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -433,40 +440,86 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
     assertEquals(alex, file.load().members().get(alex.id()).player());
   }
 
-  @Test
-  void anUnsavedWhitelistRemovalFailsTheStart() {
-    var file = new HashSet<>(Set.of(alex.id()));
+  static <T> T stub(Class<T> type, Function<String, Object> calls) {
+    return type.cast(
+        Proxy.newProxyInstance(
+            type.getClassLoader(),
+            new Class<?>[] {type},
+            (proxy, method, args) -> calls.apply(method.getName())));
+  }
+
+  final AtomicBoolean writable = new AtomicBoolean();
+  final Set<UUID> listed = new HashSet<>(Set.of(alex.id()));
+
+  Server server(PluginManager manager) {
+    var file = listed;
     var memory = new HashSet<>(file);
-    var writable = new AtomicBoolean();
     var loader = Server.class.getClassLoader();
     var entry =
         Proxy.newProxyInstance(
             loader,
             new Class<?>[] {OfflinePlayer.class},
             (proxy, method, args) -> {
+              if (method.getName().equals("getUniqueId")) return alex.id();
+              if (method.getName().equals("getName")) return alex.name();
               if (method.getName().equals("isWhitelisted")) return memory.contains(alex.id());
               assertEquals("setWhitelisted", method.getName());
               memory.remove(alex.id());
               if (writable.get()) file.remove(alex.id());
               return null;
             });
-    var server =
-        (Server)
+    return stub(
+        Server.class,
+        method -> {
+          if (method.equals("getOfflinePlayer")) return entry;
+          if (method.equals("getPluginManager")) return manager;
+          if (method.equals("getWhitelistedPlayers"))
+            return memory.isEmpty() ? Set.of() : Set.of(entry);
+          assertEquals("reloadWhitelist", method);
+          memory.clear();
+          memory.addAll(file);
+          return null;
+        });
+  }
+
+  @Test
+  void aFailedStartRefusesEveryoneAndEmptiesTheWhitelist() {
+    var registered = new ArrayList<Object>();
+    var manager =
+        (PluginManager)
             Proxy.newProxyInstance(
-                loader,
-                new Class<?>[] {Server.class},
+                PluginManager.class.getClassLoader(),
+                new Class<?>[] {PluginManager.class},
                 (proxy, method, args) -> {
-                  if (method.getName().equals("getOfflinePlayer")) return entry;
-                  assertEquals("reloadWhitelist", method.getName());
-                  memory.clear();
-                  memory.addAll(file);
+                  assertEquals("registerEvents", method.getName());
+                  registered.add(args[0]);
                   return null;
                 });
-    var players = new Whitelist(server, null);
+    var log = new ArrayList<String>();
+    var logger = Logger.getAnonymousLogger();
+    logger.setFilter(entry -> !log.add(entry.getMessage()));
+    var server = server(manager);
+    var plugin =
+        stub(Plugin.class, method -> method.equals("getServer") ? (Object) server : logger);
+    MinecraftAdmissionPlugin.refuseEveryone(plugin, null);
+    assertInstanceOf(Refusal.class, registered.getFirst());
+    assertEquals(Set.of(alex.id()), listed);
+    assertEquals("Could not empty the whitelist: Could not remove Alex", log.getLast());
+
+    writable.set(true);
+    MinecraftAdmissionPlugin.refuseEveryone(plugin, null);
+    assertInstanceOf(Refusal.class, registered.getLast());
+    assertTrue(listed.isEmpty());
+    assertEquals("Removing Alex (" + alex.id() + ") from the whitelist.", log.getLast());
+  }
+
+  @Test
+  void anUnsavedWhitelistRemovalFailsTheStart() {
+    var players = new Whitelist(server(null), null);
     assertThrows(IllegalStateException.class, () -> players.removeFromWhitelist(alex));
     writable.set(true);
     assertDoesNotThrow(() -> players.removeFromWhitelist(alex));
-    assertTrue(file.isEmpty());
+    assertTrue(listed.isEmpty());
   }
 
   ProfileWhitelistVerifyEvent verification(Person person, boolean listed, boolean op) {
@@ -491,7 +544,7 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
                     dir.resolve("messages.json"),
                     catalog.replace("Admission is unavailable.", "Closed."))));
     var returning = verification(alex, false, false);
-    new AdmissionListener(service, null, configured).verify(returning);
+    new AdmissionListener(service, new Accounts(true, Set.of()), configured).verify(returning);
     assertTrue(returning.isWhitelisted());
 
     var path = Files.writeString(dir.resolve("admission.json"), "{");
@@ -511,6 +564,62 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
     new Refusal(null).verify(returning);
     assertTrue(
         returning.kickMessage().toString().contains("Admission is unavailable. Try again later."));
+  }
+
+  record Accounts(boolean enabled, Set<Player> signedIn) implements AdmissionListener.Accounts {
+    public boolean authenticated(Player player) {
+      return signedIn.contains(player);
+    }
+
+    public void unregister(Player player) {
+      fail();
+    }
+  }
+
+  Player online(String name) {
+    return (Player)
+        Proxy.newProxyInstance(
+            Player.class.getClassLoader(),
+            new Class<?>[] {Player.class},
+            (proxy, method, args) ->
+                switch (method.getName()) {
+                  case "isOnline" -> true;
+                  case "locale" -> Locale.ENGLISH;
+                  case "kick" -> {
+                    events.add(name + " " + args[0]);
+                    yield null;
+                  }
+                  case "equals" -> proxy == args[0];
+                  case "hashCode" -> name.hashCode();
+                  default -> throw new AssertionError(method);
+                });
+  }
+
+  @Test
+  void nobodyGetsInOnceAuthMeStops() {
+    member();
+    events.clear();
+    var texts = new Messages(MessageCatalogReader.bundled());
+    var signedIn = online("SignedIn");
+    var waiting = online("Waiting");
+    var running = new AdmissionListener(service, new Accounts(true, Set.of(signedIn)), texts);
+    var returning = verification(alex, false, false);
+    running.verify(returning);
+    assertTrue(returning.isWhitelisted());
+    running.join(new PlayerJoinEvent(waiting, Component.empty()));
+    assertTrue(events.isEmpty());
+    running.kickUnauthenticated(stub(Server.class, method -> List.of(signedIn, waiting)));
+    assertEquals(1, events.size());
+    assertTrue(events.getFirst().startsWith("Waiting "));
+    assertTrue(events.getFirst().contains("Admission is unavailable. Try again later."));
+
+    var stopped = new AdmissionListener(service, new Accounts(false, Set.of()), texts);
+    stopped.verify(returning);
+    assertFalse(returning.isWhitelisted());
+    assertTrue(
+        returning.kickMessage().toString().contains("Admission is unavailable. Try again later."));
+    stopped.join(new PlayerJoinEvent(waiting, Component.empty()));
+    assertEquals(2, events.size());
   }
 
   @Test

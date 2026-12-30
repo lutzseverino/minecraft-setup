@@ -386,6 +386,7 @@ async function restart(world) {
     }
     await world.stop();
     assert.equal(readFileSync(records, "utf8"), damaged);
+    assert.deepEqual(JSON.parse(readFileSync(list, "utf8")), []);
   });
   writeFileSync(records, saved);
   await world.start();

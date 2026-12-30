@@ -67,7 +67,13 @@ If startup fails, Admission refuses everyone, including members, whitelisted
 players and operators. Check the MinecraftAdmission error in the console.
 Stop the server, fix the problem or restore the file from backup, then restart.
 
+If AuthMe stops while the server is running, Admission refuses everyone and
+disconnects players who haven't signed in. Those already signed in stay.
+Restart the server to run AuthMe again.
+
 Keep the vanilla whitelist on and empty. Admission enables it and records
 each removal before clearing it at startup. Manual entries are removed at
-the next successful start. If Paper cannot load the plugin at all, the empty
-whitelist keeps players out but vanilla operators can still join.
+the next start. A failed start may be unable to save the audit, so it lists
+the removed players in the server log instead. If Paper cannot load the plugin
+at all, the empty whitelist keeps players out but vanilla operators can still
+join.
