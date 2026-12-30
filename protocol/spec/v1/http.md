@@ -12,6 +12,9 @@ https://play.example.com/.well-known/minecraft-setup-manager/manifest.json
 The Minecraft port is not reused for HTTPS discovery. A consumer may also accept
 a direct HTTPS manifest URL.
 
+Protocol 1.2.0 also defines [optional profile discovery](profile-index.md)
+at `/.well-known/minecraft-setup-manager/profiles.json`.
+
 Public discovery requires HTTPS on the web endpoint. A Paper or Spigot plugin
 cannot assume it controls port 443 or the server's TLS certificate. The portable
 publication model is therefore:

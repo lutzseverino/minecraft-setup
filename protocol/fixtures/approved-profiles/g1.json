@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "profileId": "baseline",
+      "manifestUrl": "https://maresmemc.lutzseverino.com/.well-known/minecraft-setup-manager/manifests/baseline-2026.11.1.json",
+      "manifestFingerprint": "msm-v1-sha256:6dc3094623fb64ddfe42df81b2fe951cfd95e85f1a716acebad5adbaad70f018"
+    },
+    {
+      "profileId": "visual",
+      "manifestUrl": "https://maresmemc.lutzseverino.com/.well-known/minecraft-setup-manager/manifests/visual-2026.11.1.json",
+      "manifestFingerprint": "msm-v1-sha256:fde9ad2c8b9a1cff8f3cb844530b170ecd667f68179ffdc71d805579d4c6730b"
+    }
+  ]
+}

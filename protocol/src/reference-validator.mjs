@@ -1,15 +1,18 @@
+import { BlockList, isIP } from "node:net";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
+import { fingerprintManifest } from "./canonicalization.mjs";
+
 const WINDOWS_RESERVED_NAMES = new Set(["CON", "PRN", "AUX", "NUL"]);
 
-export function createProtocolValidator(schema) {
+function createValidator(schema, semantics) {
   const ajv = new Ajv2020({ allErrors: true, strict: true });
   addFormats(ajv);
   const validateSchema = ajv.compile(schema);
 
-  return function validateManifest(manifest, options = {}) {
-    if (!validateSchema(manifest)) {
+  return function validate(document, ...context) {
+    if (!validateSchema(document)) {
       return {
         valid: false,
         errors: validateSchema.errors.map((error) => ({
@@ -20,9 +23,114 @@ export function createProtocolValidator(schema) {
       };
     }
 
-    const errors = validateSemantics(manifest, options);
+    const errors = semantics(document, ...context);
     return { valid: errors.length === 0, errors };
   };
+}
+
+export function createProtocolValidator(schema) {
+  return createValidator(schema, validateSemantics);
+}
+
+// The caller supplies parsed documents by exact URL. No DNS or HTTP here.
+export function createProfileIndexValidator(schema, validateManifest) {
+  return createValidator(schema, (index, origin, documents) => {
+    const errors = [];
+    const ids = new Set();
+    const urls = new Set();
+    for (const [i, entry] of index.profiles.entries()) {
+      const path = `/profiles/${i}`;
+      const { profileId, manifestUrl, manifestFingerprint } = entry;
+      if (ids.has(profileId)) {
+        errors.push(
+          error("profile.id.duplicate", path, "Profile IDs must be unique."),
+        );
+      }
+      ids.add(profileId);
+      const url = URL.parse(manifestUrl);
+      if (
+        !url ||
+        url.origin !== origin ||
+        !publicManifestUrl(url) ||
+        urls.has(url.href)
+      ) {
+        errors.push(
+          error(
+            "profile.url.invalid",
+            path,
+            "Use a distinct public HTTPS manifest URL on the index origin.",
+          ),
+        );
+        continue;
+      }
+      urls.add(url.href);
+      const manifest = documents.get(manifestUrl);
+      if (!validateManifest(manifest).valid) {
+        errors.push(
+          error(
+            "profile.manifest.invalid",
+            path,
+            "Missing or invalid v1 manifest.",
+          ),
+        );
+      } else if (
+        manifest.profiles.length !== 1 ||
+        manifest.profiles[0].id !== profileId
+      ) {
+        errors.push(
+          error(
+            "profile.manifest.profile",
+            path,
+            "Expected only the indexed profile.",
+          ),
+        );
+      } else if (fingerprintManifest(manifest) !== manifestFingerprint) {
+        errors.push(
+          error(
+            "profile.manifest.fingerprint",
+            path,
+            "Manifest fingerprint differs from the index.",
+          ),
+        );
+      }
+    }
+    return errors;
+  });
+}
+
+const nonPublic = new BlockList();
+for (const [address, bits] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.2.0", 24],
+  ["192.168.0.0", 16],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 3],
+  ["::", 96],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+]) {
+  nonPublic.addSubnet(address, bits, isIP(address) === 6 ? "ipv6" : "ipv4");
+}
+
+function publicManifestUrl(url) {
+  const host = url.hostname.replace(/^\[|\]$|\.$/g, "");
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    !/(^|\.)(localhost|local)$/.test(host) &&
+    !nonPublic.check(host, isIP(host) === 6 ? "ipv6" : "ipv4") &&
+    !/^\/\.well-known\/minecraft-setup-manager\/(manifest|profiles)\.json$/.test(
+      url.pathname,
+    )
+  );
 }
 
 export function validateSemantics(manifest, options = {}) {
