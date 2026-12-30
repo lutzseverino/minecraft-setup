@@ -20,10 +20,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 public final class BukkitSettingsReader {
   private static final String CONFIG = "config.yml";
-  private static final Pattern COMMENT = Pattern.compile("(?m)(^|\\s)#.*");
   private static final Pattern MODE =
-      Pattern.compile("(?<![\\w-])mode[\"']?[ \\t]*:[ \\t]*[\"']?[ \\t]*([\\w-]*)");
-  private static final Pattern OPEN = Pattern.compile("(?i)off|false|no|advisory");
+      Pattern.compile("(?<![\\w-])mode[\"']?[ \\t]*:([^,}#\\r\\n]*)");
+  private static final Pattern OPEN =
+      Pattern.compile("(?i)[ \\t\"']*(off|false|no|advisory)[ \\t\"']*");
 
   private BukkitSettingsReader() {}
 
@@ -98,8 +98,8 @@ public final class BukkitSettingsReader {
 
   /**
    * False only when the mode is known to be off or advisory. Paper's own reading wins. If it cannot
-   * read the file, every mode still written there must say so. A missing file means the default,
-   * off.
+   * read the file, every mode still written there must say so, even in a comment. A missing file
+   * means the default, off.
    */
   public static boolean mayEnforce(Path dataDirectory) {
     try {
@@ -108,7 +108,7 @@ public final class BukkitSettingsReader {
       try {
         config.loadFromString(text);
       } catch (InvalidConfigurationException | RuntimeException malformed) {
-        var modes = MODE.matcher(COMMENT.matcher(text).replaceAll("")).results().toList();
+        var modes = MODE.matcher(text).results().toList();
         return modes.isEmpty()
             || !modes.stream().allMatch(mode -> OPEN.matcher(mode.group(1)).matches());
       }
