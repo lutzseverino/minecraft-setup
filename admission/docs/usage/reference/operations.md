@@ -38,6 +38,10 @@ If a player registers but leaves or is refused before becoming a member,
 Admission deletes the new account. With a live invitation they can reconnect,
 enter the code and register again. Admission never deletes an existing account.
 
+Keep AuthMe's `settings.registration.forceKickAfterRegister` at `false`, its
+default. Otherwise AuthMe disconnects new players before they become members,
+and each new account is deleted.
+
 A server stop between registration and login or a cleanup warning can leave
 an account behind. Confirm it was an unfinished registration before running
 `authme unregister <name>` in the console.

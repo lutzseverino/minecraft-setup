@@ -23,7 +23,7 @@ dependency so this also works when AuthMe is missing. Only AuthMe's
 `RegisterEvent` identifies a new account for deletion if admission fails.
 
 The behaviour follows the first deployment's
-[invitations contract](https://github.com/lutzseverino/homelab/blob/8bf54e7674908c7b8069482fbcbed32ec9b3b6c0/game/contracts/invitations.json),
+[invitations contract](https://github.com/lutzseverino/homelab/blob/af380ac846d6f9831b9c46e9eb1fd7a2e54ceba3/game/contracts/invitations.json),
 which changes there first.
 
 ## Consequences
