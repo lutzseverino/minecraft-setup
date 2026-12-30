@@ -136,8 +136,10 @@ mod tests {
         parse::parse_manifest,
     };
     use serde_json::Value;
-    use sha2::Digest;
     use std::collections::BTreeSet;
+
+    const ABC_SHA256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    const ABC_SHA512: &str = "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f";
 
     fn resolve_fixture(resource: &ManifestResource) -> Result<ManifestResourceHashes, String> {
         assert!(matches!(
@@ -152,15 +154,14 @@ mod tests {
         let mut manifest = generation("g1.json").remove(0).manifest;
         manifest.resources.truncate(1);
         let resource = &mut manifest.resources[0];
-        let bytes = b"example mod";
         resource.hashes = ManifestResourceHashes {
-            sha256: Some(format!("{:x}", Sha256::digest(bytes))),
+            sha256: Some(ABC_SHA256.into()),
             sha512: None,
         };
         let root = std::env::temp_dir().join(format!("msm-manual-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         fs::create_dir(root.join("mods")).unwrap();
-        fs::write(root.join(relative_path(resource)), bytes).unwrap();
+        fs::write(root.join(relative_path(resource)), b"abc").unwrap();
         let files = observe(&root, &manifest, "baseline").unwrap();
         fs::remove_dir_all(root).unwrap();
 
@@ -174,11 +175,10 @@ mod tests {
             .unwrap()
             .mismatched
         };
-        let sha512 = format!("{:x}", Sha512::digest(bytes));
-        assert!(check(&manifest, &sha512).is_empty());
+        assert!(check(&manifest, ABC_SHA512).is_empty());
         assert_eq!(check(&manifest, &"0".repeat(128)), ["fabric-api"]);
         manifest.resources[0].hashes.sha256 = Some("0".repeat(64));
-        assert_eq!(check(&manifest, &sha512), ["fabric-api"]);
+        assert_eq!(check(&manifest, ABC_SHA512), ["fabric-api"]);
     }
 
     #[test]
