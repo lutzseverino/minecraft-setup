@@ -1,26 +1,19 @@
-# Setup Compliance
+# Setup compliance
 
-## Purpose
+The gate checks a trusted UUID at Paper login or waits for AuthMe to confirm
+the connected player after join. It reads bypass on every decision. A saved
+record qualifies only while its exact profile and fingerprint remain approved.
+Changing one indexed profile leaves the others valid. Profiles in one shared
+manifest all change together.
 
-Define what the optional login gate can and cannot establish.
+A memory-only code binds the player, expiry and immutable approval set.
+Reconnects reuse an unused code only for that player and unchanged set.
+A kick leaves the code redeemable. A restart loses it.
 
-## Overview
+Publication, issuance and redemption share a lock. Redemption checks expiry
+and membership in both the issued and current sets, then consumes the code
+and saves the UUID, profile, fingerprint and validation time. Failed storage
+restores the reservation. A later publication can make a record stale.
 
-When a player lacks a record for the current manifest fingerprint, the plugin
-issues a random, short-lived code bound to the authenticated UUID and desired
-state. The setup app redeems it only after local validation. A successful record
-allows later login until the manifest changes.
-
-## Key Concepts
-
-- The app never submits a player name or UUID.
-- Codes are single-use, expire quickly, and remain memory-only.
-- Compliance records contain the UUID, fingerprint, profile, and validation time.
-- Offline-mode identity is not trustworthy unless a proxy forwards UUIDs securely.
-
-## Implications
-
-This keeps ordinary players updated and gives server operators clear messages.
-It is not anti-cheat: a public client request can be reproduced, and files may be
-changed after validation. Continuous client proof would require a separate,
-reviewed companion-mod handshake.
+Attestation reports client validation. It cannot prove files remain unchanged
+or prevent a modified client from reproducing a request.

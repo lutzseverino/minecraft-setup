@@ -3,9 +3,11 @@ package com.lutzseverino.minecraftsetup.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.lutzseverino.minecraftsetup.domain.ApprovedProfiles;
 import com.lutzseverino.minecraftsetup.domain.ChallengeCode;
 import com.lutzseverino.minecraftsetup.domain.ComplianceRecord;
 import com.lutzseverino.minecraftsetup.domain.ManifestFingerprint;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
 import com.lutzseverino.minecraftsetup.domain.ProfileId;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
@@ -32,7 +34,7 @@ class AttestationServiceTest {
     UUID playerId = UUID.randomUUID();
     ChallengeCode code = new ChallengeCode("0123456789ABCDEF");
     challenges.saveReplacingPlayerChallenge(
-        new SetupChallenge(playerId, code, FINGERPRINT, NOW.plusSeconds(600)));
+        new SetupChallenge(playerId, code, approved(), NOW.plusSeconds(600)));
     AttestationService service = service(challenges, compliance);
     AttestationRequest request = request(code, FINGERPRINT, PROFILE);
 
@@ -41,7 +43,7 @@ class AttestationServiceTest {
 
     assertEquals(FINGERPRINT, first.acceptedFingerprint().orElseThrow());
     assertEquals(AttestationError.CHALLENGE_INVALID, second.error().orElseThrow());
-    assertTrue(compliance.find(playerId).orElseThrow().matches(FINGERPRINT));
+    assertTrue(compliance.find(playerId).orElseThrow().matches(approved()));
   }
 
   @Test
@@ -51,7 +53,7 @@ class AttestationServiceTest {
     UUID playerId = UUID.randomUUID();
     ChallengeCode code = new ChallengeCode("0123456789ABCDEF");
     challenges.saveReplacingPlayerChallenge(
-        new SetupChallenge(playerId, code, FINGERPRINT, NOW.plusSeconds(600)));
+        new SetupChallenge(playerId, code, approved(), NOW.plusSeconds(600)));
 
     AttestationResult result =
         service(challenges, compliance).redeem(request(code, fingerprint('b'), PROFILE));
@@ -67,7 +69,7 @@ class AttestationServiceTest {
     MemoryComplianceRepository compliance = new MemoryComplianceRepository(true);
     ChallengeCode code = new ChallengeCode("0123456789ABCDEF");
     challenges.saveReplacingPlayerChallenge(
-        new SetupChallenge(UUID.randomUUID(), code, FINGERPRINT, NOW.plusSeconds(600)));
+        new SetupChallenge(UUID.randomUUID(), code, approved(), NOW.plusSeconds(600)));
 
     AttestationResult result =
         service(challenges, compliance).redeem(request(code, FINGERPRINT, PROFILE));
@@ -76,11 +78,34 @@ class AttestationServiceTest {
     assertTrue(challenges.contains(code));
   }
 
+  @Test
+  void queuedRequestsCannotWriteThroughAnOldRuntimeAfterReload() {
+    var challenges = challenges();
+    var compliance = new MemoryComplianceRepository(false);
+    var player = UUID.randomUUID();
+    var code = new ChallengeCode("0123456789ABCDEF");
+    challenges.saveReplacingPlayerChallenge(
+        new SetupChallenge(player, code, approved(), NOW.plusSeconds(600)));
+    var service = service(challenges, compliance);
+    service.close();
+    assertEquals(
+        AttestationError.ATTESTATION_UNAVAILABLE,
+        service.redeem(request(code, FINGERPRINT, PROFILE)).error().orElseThrow());
+    assertTrue(compliance.find(player).isEmpty());
+  }
+
+  private static ApprovedProfiles approved() {
+    return new ApprovedProfiles(Map.of(PROFILE, FINGERPRINT));
+  }
+
   private static AttestationService service(
       InMemoryChallengeRepository challenges, MemoryComplianceRepository compliance) {
     ManifestSnapshot snapshot = new ManifestSnapshot(FINGERPRINT, Set.of(PROFILE), "{}".getBytes());
     return new AttestationService(
-        challenges, compliance, () -> snapshot, Clock.fixed(NOW, ZoneOffset.UTC));
+        challenges,
+        compliance,
+        () -> new ManifestGeneration(snapshot),
+        Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   private static InMemoryChallengeRepository challenges() {

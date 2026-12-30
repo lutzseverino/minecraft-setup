@@ -2,6 +2,7 @@ name: MinecraftSetupPublisher
 version: '${project.version}'
 main: com.lutzseverino.minecraftsetup.bootstrap.MinecraftSetupPublisherPlugin
 api-version: '1.20'
+softdepend: [AuthMe]
 author: lutzseverino
 description: Publishes declarative client setup and optionally asks players to apply it before joining.
 website: https://github.com/lutzseverino/minecraft-setup

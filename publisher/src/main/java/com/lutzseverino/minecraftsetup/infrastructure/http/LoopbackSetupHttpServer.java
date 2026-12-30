@@ -18,16 +18,21 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class LoopbackSetupHttpServer implements AutoCloseable {
-  public static final String MANIFEST_PATH = "/.well-known/minecraft-setup-manager/manifest.json";
-  public static final String ATTESTATION_PATH = "/.well-known/minecraft-setup-manager/attestations";
+  private static final String BASE = "/.well-known/minecraft-setup-manager/";
+  public static final String MANIFEST_PATH = BASE + "manifest.json";
+  public static final String ATTESTATION_PATH = BASE + "attestations";
   private static final int MAX_REQUEST_BYTES = 16 * 1024;
   private static final ObjectMapper JSON =
       new ObjectMapper().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -65,7 +70,7 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
               return thread;
             });
     server.setExecutor(executor);
-    server.createContext(MANIFEST_PATH, this::handleManifest);
+    server.createContext(BASE, this::handleManifest);
     server.createContext(ATTESTATION_PATH, this::handleAttestation);
   }
 
@@ -79,24 +84,46 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
 
   @Override
   public void close() {
+    attestations.close();
     server.stop(1);
     executor.shutdownNow();
   }
 
   private void handleManifest(HttpExchange exchange) throws IOException {
     try (exchange) {
-      if (!"GET".equals(exchange.getRequestMethod())) {
-        sendProblem(exchange, 405, "method_not_allowed", "Use GET for this endpoint");
+      String path = exchange.getRequestURI().getRawPath();
+      if (!path.startsWith(BASE)) {
+        exchange.sendResponseHeaders(404, -1);
         return;
       }
-      ManifestSnapshot snapshot;
+      byte[] body;
+      String validator;
       try {
-        snapshot = manifests.current();
+        var generation = manifests.current();
+        if (path.equals(BASE + "profiles.json") && generation.index().isPresent()) {
+          body = generation.index().get().getBytes(StandardCharsets.UTF_8);
+          validator = digest(body);
+        } else {
+          ManifestSnapshot snapshot =
+              path.equals(MANIFEST_PATH)
+                  ? generation.defaultManifest()
+                  : manifests.document(path.substring(BASE.length())).orElse(null);
+          if (snapshot == null) {
+            exchange.sendResponseHeaders(404, -1);
+            return;
+          }
+          body = snapshot.publishedBytes();
+          validator = snapshot.fingerprint().value();
+        }
       } catch (ManifestUnavailableException exception) {
         sendProblem(exchange, 503, "manifest_unavailable", "The setup manifest is unavailable");
         return;
       }
-      String etag = "\"" + snapshot.fingerprint().value() + "\"";
+      if (!"GET".equals(exchange.getRequestMethod())) {
+        sendProblem(exchange, 405, "method_not_allowed", "Use GET for this endpoint");
+        return;
+      }
+      String etag = "\"" + validator + "\"";
       if (etag.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
         exchange.getResponseHeaders().set("ETag", etag);
         exchange.sendResponseHeaders(304, -1);
@@ -105,12 +132,24 @@ public final class LoopbackSetupHttpServer implements AutoCloseable {
       exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
       exchange.getResponseHeaders().set("Cache-Control", "no-cache");
       exchange.getResponseHeaders().set("ETag", etag);
-      send(exchange, 200, snapshot.publishedBytes());
+      send(exchange, 200, body);
+    }
+  }
+
+  private static String digest(byte[] bytes) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    } catch (NoSuchAlgorithmException exception) {
+      throw new IllegalStateException(exception);
     }
   }
 
   private void handleAttestation(HttpExchange exchange) throws IOException {
     try (exchange) {
+      if (!ATTESTATION_PATH.equals(exchange.getRequestURI().getRawPath())) {
+        exchange.sendResponseHeaders(404, -1);
+        return;
+      }
       if (!"POST".equals(exchange.getRequestMethod())) {
         sendProblem(exchange, 405, "method_not_allowed", "Use POST for this endpoint");
         return;

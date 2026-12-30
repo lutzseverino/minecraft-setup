@@ -3,8 +3,8 @@
 
 Minecraft Setup Publisher is a Paper plugin for servers that use
 [Minecraft Setup Manager](../manager/README.md).
-It validates and publishes a declarative client setup manifest. It can also ask
-players to apply the current setup before joining.
+It publishes a single setup manifest or an ordered index of approved profiles.
+An optional gate checks setup at Paper login or after AuthMe authentication.
 
 The plugin never sends scripts or inspects a player's computer. Manifests can
 request only the bounded actions defined by the independently versioned
@@ -16,17 +16,13 @@ request only the bounded actions defined by the independently versioned
 
 ## How It Works
 
-1. An operator writes a strict protocol-v1 manifest in the plugin data folder.
-2. The plugin validates and fingerprints it before atomically publishing it.
-3. A web server exposes that file at the standard HTTPS discovery path.
-4. Minecraft Setup Manager reviews and applies the setup in an isolated game
-   directory.
-5. When the optional gate is enabled, the manager redeems a short-lived code
-   after local validation and the plugin records the exact manifest fingerprint.
+By default, the plugin validates one manifest. To offer independent choices,
+set `profiles.sources` to an ordered list of single-profile files and
+`profiles.public-url` to the public HTTPS origin. The first choice also serves
+older clients at `manifest.json`.
 
-The built-in HTTP adapter binds to loopback and supplies the manifest and
-attestation endpoints for a reverse proxy. Static publication is also supported
-when only discovery is needed.
+Serve the published files directly for discovery, or proxy the loopback HTTP
+adapter for discovery and setup attestation.
 
 ## Install
 
@@ -41,14 +37,13 @@ HTTPS discovery and attestation have both been tested.
 
 ## Player Flow
 
-With `gate.mode: advisory`, players can join and receive a setup or update code
-in chat. With `gate.mode: enforce`, a player without a current attestation sees
-that code on the disconnect screen and must apply the setup before joining.
+Advisory mode sends a chat message. Enforcement disconnects players who
+need setup. They can redeem the code while disconnected and log in again.
+Codes bind the authenticated player to the approvals at issue. An unchanged
+profile and fingerprint stay compliant when another profile changes.
 
-Codes are single-use, expire quickly, and are bound to the player's UUID and the
-current manifest fingerprint. Publishing a changed manifest naturally makes an
-older compliance record out of date. Trusted operators can hold the configured
-`minecraftsetup.bypass` permission.
+Use online mode or follow the [AuthMe 6 instructions](docs/usage/how-to/configure-login-gate.md)
+for offline enforcement. The gate checks `minecraftsetup.bypass` on each attempt.
 
 ## Configuration
 
@@ -74,10 +69,8 @@ messages:
   setup-required: '<yellow>Apply this server setup with code <bold>{code}</bold>.</yellow>'
 ```
 
-Paths stay inside the plugin data directory. Player-facing text supports
-MiniMessage; setup and update messages must retain the literal `{code}`
-placeholder. Enforcement additionally requires the loopback HTTP adapter, a
-sanitizing HTTPS reverse proxy, and trustworthy player UUIDs.
+Paths stay inside the plugin data directory. Use the existing MiniMessage
+templates or supply a shared JSON message catalog and HTTPS download URL.
 
 See the [configuration reference](docs/usage/reference/configuration.md) for every
 setting and its default.
@@ -85,9 +78,8 @@ setting and its default.
 ## Commands
 
 Administrators use `/setuppublisher status`, `/setuppublisher validate`,
-`/setuppublisher publish`, and `/setuppublisher reload`. Validate a candidate
-manifest before publishing it; publication is the operation that activates its
-new fingerprint for login decisions.
+`/setuppublisher publish`, and `/setuppublisher reload`. Each command lists
+profile IDs and fingerprints. Validation leaves the active set unchanged.
 
 See the
 [commands and permissions reference](docs/usage/reference/commands-and-permissions.md)
@@ -104,11 +96,8 @@ actions. Server-side gameplay still depends on the manifest author choosing a
 Minecraft version, loader, mods, resource packs, and configuration that work
 together.
 
-For stable player identity, use `online-mode=true`. A proxy deployment must
-provide secure UUID forwarding before
-`gate.identity-forwarding-trusted: true` is enabled. The default fail-open
-policy keeps a manifest or storage outage from locking every player out; choose
-fail-closed behavior only with that operational tradeoff understood.
+The default fail-open policy lets players in during storage failures. Use
+`deny` only if you accept the risk of locking everyone out during an outage.
 
 ## Development
 

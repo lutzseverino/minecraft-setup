@@ -3,14 +3,17 @@ package com.lutzseverino.minecraftsetup.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import com.lutzseverino.minecraftsetup.domain.ApprovedProfiles;
 import com.lutzseverino.minecraftsetup.domain.ChallengeCode;
 import com.lutzseverino.minecraftsetup.domain.ManifestFingerprint;
+import com.lutzseverino.minecraftsetup.domain.ProfileId;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
 import com.lutzseverino.minecraftsetup.infrastructure.persistence.InMemoryChallengeRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -29,17 +32,20 @@ class ChallengeIssuerTest {
     ChallengeIssuer issuer =
         new ChallengeIssuer(repository, generator, clock, Duration.ofMinutes(10));
     UUID player = UUID.randomUUID();
-    ManifestFingerprint fingerprint = fingerprint('a');
+    ApprovedProfiles approvals = approvals('a');
 
-    SetupChallenge first = issuer.issue(player, fingerprint);
-    SetupChallenge second = issuer.issue(player, fingerprint);
-    SetupChallenge changed = issuer.issue(player, fingerprint('b'));
+    SetupChallenge first = issuer.issue(player, approvals);
+    SetupChallenge second = issuer.issue(player, approvals);
+    SetupChallenge changed = issuer.issue(player, approvals('b'));
 
     assertEquals(first.code(), second.code());
     assertNotEquals(first.code(), changed.code());
   }
 
-  private static ManifestFingerprint fingerprint(char character) {
-    return new ManifestFingerprint("msm-v1-sha256:" + String.valueOf(character).repeat(64));
+  private static ApprovedProfiles approvals(char character) {
+    return new ApprovedProfiles(
+        Map.of(
+            new ProfileId("standard"),
+            new ManifestFingerprint("msm-v1-sha256:" + String.valueOf(character).repeat(64))));
   }
 }

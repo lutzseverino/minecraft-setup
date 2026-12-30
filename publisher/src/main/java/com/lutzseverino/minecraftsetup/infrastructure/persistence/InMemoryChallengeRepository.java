@@ -1,8 +1,10 @@
 package com.lutzseverino.minecraftsetup.infrastructure.persistence;
 
 import com.lutzseverino.minecraftsetup.application.ChallengeRepository;
+import com.lutzseverino.minecraftsetup.application.ChallengeReservation;
+import com.lutzseverino.minecraftsetup.application.ChallengeReservationStatus;
+import com.lutzseverino.minecraftsetup.domain.ApprovedProfiles;
 import com.lutzseverino.minecraftsetup.domain.ChallengeCode;
-import com.lutzseverino.minecraftsetup.domain.ManifestFingerprint;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
 import java.time.Clock;
 import java.time.Instant;
@@ -26,11 +28,11 @@ public final class InMemoryChallengeRepository implements ChallengeRepository {
 
   @Override
   public synchronized Optional<SetupChallenge> findReusable(
-      UUID playerId, ManifestFingerprint fingerprint, Instant now) {
+      UUID playerId, ApprovedProfiles approvals, Instant now) {
     pruneExpired(now);
     return challenges.values().stream()
         .filter(challenge -> challenge.playerId().equals(playerId))
-        .filter(challenge -> challenge.fingerprint().equals(fingerprint))
+        .filter(challenge -> challenge.approvals().equals(approvals))
         .filter(challenge -> !challenge.isExpiredAt(now))
         .findFirst();
   }
@@ -54,28 +56,20 @@ public final class InMemoryChallengeRepository implements ChallengeRepository {
   }
 
   @Override
-  public synchronized com.lutzseverino.minecraftsetup.application.ChallengeReservation reserve(
-      ChallengeCode code, ManifestFingerprint fingerprint, Instant now) {
+  public synchronized ChallengeReservation reserve(ChallengeCode code, Instant now) {
     SetupChallenge challenge = challenges.get(code);
     if (challenge == null) {
       pruneExpired(now);
-      return com.lutzseverino.minecraftsetup.application.ChallengeReservation.rejected(
-          com.lutzseverino.minecraftsetup.application.ChallengeReservationStatus.INVALID);
+      return ChallengeReservation.rejected(ChallengeReservationStatus.INVALID);
     }
     if (challenge.isExpiredAt(now)) {
       challenges.remove(code);
       pruneExpired(now);
-      return com.lutzseverino.minecraftsetup.application.ChallengeReservation.rejected(
-          com.lutzseverino.minecraftsetup.application.ChallengeReservationStatus.EXPIRED);
-    }
-    if (!challenge.fingerprint().equals(fingerprint)) {
-      return com.lutzseverino.minecraftsetup.application.ChallengeReservation.rejected(
-          com.lutzseverino.minecraftsetup.application.ChallengeReservationStatus
-              .FINGERPRINT_MISMATCH);
+      return ChallengeReservation.rejected(ChallengeReservationStatus.EXPIRED);
     }
     challenges.remove(code);
     pruneExpired(now);
-    return com.lutzseverino.minecraftsetup.application.ChallengeReservation.reserved(challenge);
+    return ChallengeReservation.reserved(challenge);
   }
 
   @Override

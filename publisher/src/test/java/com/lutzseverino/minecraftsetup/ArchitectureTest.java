@@ -42,4 +42,35 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage("..bootstrap..");
+
+  @ArchTest
+  static final ArchRule PAPER_IS_ONLY_AT_PLATFORM_AND_BOOTSTRAP =
+      noClasses()
+          .that()
+          .resideOutsideOfPackages("..platform.bukkit..", "..bootstrap..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("org.bukkit..", "io.papermc..", "net.kyori..");
+
+  @ArchTest
+  static final ArchRule AUTHME_HAS_NO_LINK_TIME_DEPENDENCY =
+      noClasses().should().dependOnClassesThat().resideInAPackage("fr.xephi.authme..");
+
+  @ArchTest
+  static final ArchRule JSON_STAYS_IN_INFRASTRUCTURE =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..infrastructure..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("com.fasterxml.jackson..", "com.networknt.schema..");
+
+  @ArchTest
+  static final ArchRule PLATFORM_DOES_NOT_DEPEND_ON_INFRASTRUCTURE =
+      noClasses()
+          .that()
+          .resideInAPackage("..platform..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..infrastructure..");
 }

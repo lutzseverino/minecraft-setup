@@ -1,26 +1,28 @@
-# Configure The Login Gate
+# Configure the login gate
 
-Require an exact current setup attestation before a player joins.
+1. [Configure the reverse proxy](configure-reverse-proxy.md). Enforcement
+   requires both `http.enabled` and `http.trust-forwarded-for` after verifying
+   the proxy overwrites the client address header.
+2. Use `online-mode=true` for the standard Paper login gate. For an offline
+   server, follow the AuthMe steps below before enabling enforcement.
+3. Start with `gate.mode: advisory`. Check the chat message, redeem the code
+   after validating setup and reconnect. Verify that bypass works only while
+   the player holds `minecraftsetup.bypass`.
+4. Set `gate.mode: enforce` and run `/setuppublisher reload`. Test with a
+   player who needs setup. The disconnect screen should contain a code the
+   player can redeem before reconnecting.
 
-## Steps
+## AuthMe
 
-1. Complete and verify the reverse-proxy setup.
-2. Confirm the server uses `online-mode=true`, or confirm secure UUID forwarding
-   and set `gate.identity-forwarding-trusted: true` deliberately.
-3. Test with `gate.mode: advisory` before enforcement.
-4. Adjust the three messages under `messages` using plain language. Keep the
-   `{code}` placeholder in setup and update messages.
-5. Confirm trusted staff have the configured bypass permission.
-6. Set `gate.mode: enforce` and restart the plugin.
+Install and enable AuthMe 6 with `preventOtherCase: true` so account casing
+stays consistent. Set `gate.authme: true` and reload. The plugin requires
+AuthMe's LoginEvent and v3 API. It registers no Paper login or join handlers
+in this mode.
 
-## Verification
+Join, then authenticate. Only after AuthMe confirms this connection does
+the gate check bypass and compliance. Missing confirmation logs a warning
+and issues no code. Verify that the next authenticated login succeeds after
+redemption.
 
-A player without a current record sees a setup code before joining. Redeeming
-that code after a successful local validation allows the next login. Publishing
-a changed manifest causes the player to receive the update message.
-
-## Notes
-
-The default failure policy is `allow`, which avoids locking every player out
-during a storage or manifest outage. Use `deny` only when that operational risk
-is understood.
+The default failure policy allows login during storage outages. Choose
+`deny` only if the resulting lockout risk is acceptable.

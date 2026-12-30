@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.lutzseverino.minecraftsetup.domain.ManifestFingerprint;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -11,8 +12,8 @@ import org.junit.jupiter.api.Test;
 class ManifestPublicationServiceTest {
   @Test
   void validationDoesNotChangeTheActiveDesiredState() throws Exception {
-    ManifestSnapshot old = snapshot('a');
-    ManifestSnapshot candidate = snapshot('b');
+    ManifestGeneration old = snapshot('a');
+    ManifestGeneration candidate = snapshot('b');
     MemoryRegistry registry = new MemoryRegistry(old);
     ManifestPublicationService service =
         new ManifestPublicationService(() -> candidate, registry, ignored -> {});
@@ -23,8 +24,8 @@ class ManifestPublicationServiceTest {
 
   @Test
   void failedPublicationKeepsThePreviousDesiredStateActive() {
-    ManifestSnapshot old = snapshot('a');
-    ManifestSnapshot candidate = snapshot('b');
+    ManifestGeneration old = snapshot('a');
+    ManifestGeneration candidate = snapshot('b');
     MemoryRegistry registry = new MemoryRegistry(old);
     ManifestPublicationService service =
         new ManifestPublicationService(
@@ -40,8 +41,8 @@ class ManifestPublicationServiceTest {
 
   @Test
   void successfulPublicationActivatesThePublishedFingerprint() throws Exception {
-    ManifestSnapshot old = snapshot('a');
-    ManifestSnapshot candidate = snapshot('b');
+    ManifestGeneration old = snapshot('a');
+    ManifestGeneration candidate = snapshot('b');
     MemoryRegistry registry = new MemoryRegistry(old);
     ManifestPublicationService service =
         new ManifestPublicationService(() -> candidate, registry, ignored -> {});
@@ -50,31 +51,32 @@ class ManifestPublicationServiceTest {
     assertEquals(candidate, registry.current());
   }
 
-  private static ManifestSnapshot snapshot(char value) {
-    return new ManifestSnapshot(
-        new ManifestFingerprint("msm-v1-sha256:" + String.valueOf(value).repeat(64)),
-        Set.of(),
-        "{}".getBytes());
+  private static ManifestGeneration snapshot(char value) {
+    return new ManifestGeneration(
+        new ManifestSnapshot(
+            new ManifestFingerprint("msm-v1-sha256:" + String.valueOf(value).repeat(64)),
+            Set.of(),
+            "{}".getBytes()));
   }
 
   private static final class MemoryRegistry implements ManifestSnapshotRegistry {
-    private ManifestSnapshot current;
+    private ManifestGeneration current;
 
-    private MemoryRegistry(ManifestSnapshot current) {
+    private MemoryRegistry(ManifestGeneration current) {
       this.current = current;
     }
 
     @Override
-    public void activate(ManifestSnapshot snapshot) {
+    public void activate(ManifestGeneration snapshot) {
       current = snapshot;
     }
 
     @Override
-    public ManifestSnapshot current() throws ManifestUnavailableException {
+    public ManifestGeneration current() throws ManifestUnavailableException {
       return current;
     }
 
-    private ManifestSnapshot currentUnchecked() {
+    private ManifestGeneration currentUnchecked() {
       return current;
     }
   }

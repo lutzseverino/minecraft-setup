@@ -1,10 +1,9 @@
 package com.lutzseverino.minecraftsetup.bootstrap;
 
-import com.lutzseverino.minecraftsetup.application.LoginGateDecision;
 import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings;
-import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
+import com.lutzseverino.minecraftsetup.infrastructure.manifest.CachedManifestSnapshotProvider;
 import com.lutzseverino.minecraftsetup.platform.bukkit.BukkitSettingsReader;
-import com.lutzseverino.minecraftsetup.platform.bukkit.SetupLoginListener;
 import com.lutzseverino.minecraftsetup.platform.bukkit.SetupPublisherCommand;
 import com.lutzseverino.minecraftsetup.platform.bukkit.SetupPublisherHost;
 import java.io.File;
@@ -13,12 +12,12 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements SetupPublisherHost {
+  private final CachedManifestSnapshotProvider manifests = new CachedManifestSnapshotProvider();
   private volatile PluginRuntime runtime;
 
   @Override
   public void onEnable() {
     saveDefaultConfig();
-    saveBundledManifestIfMissing();
     try {
       runtime = buildRuntime();
     } catch (Exception exception) {
@@ -27,7 +26,6 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
       return;
     }
 
-    getServer().getPluginManager().registerEvents(new SetupLoginListener(this), this);
     PluginCommand command =
         Objects.requireNonNull(
             getCommand("setuppublisher"), "setuppublisher command is missing from plugin.yml");
@@ -38,6 +36,10 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
 
   @Override
   public void onDisable() {
+    stopRuntime();
+  }
+
+  private void stopRuntime() {
     PluginRuntime active = runtime;
     runtime = null;
     if (active != null) {
@@ -57,19 +59,15 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
     return runtime().settings();
   }
 
-  public LoginGateDecision decideLogin(java.util.UUID playerId, boolean bypass) {
-    return runtime().loginGate().decide(playerId, bypass);
-  }
-
-  public ManifestSnapshot validateManifest() throws Exception {
+  public ManifestGeneration validateManifest() throws Exception {
     return runtime().validateManifest();
   }
 
-  public ManifestSnapshot publishManifest() throws Exception {
+  public ManifestGeneration publishManifest() throws Exception {
     return runtime().publishManifest();
   }
 
-  public ManifestSnapshot currentManifest() throws Exception {
+  public ManifestGeneration currentManifest() throws Exception {
     return runtime().currentManifest();
   }
 
@@ -79,21 +77,20 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
   }
 
   public synchronized void reloadRuntime() throws Exception {
-    PluginRuntime previous = runtime();
-    previous.close();
     reloadConfig();
     try {
       runtime = buildRuntime();
     } catch (Exception exception) {
-      runtime = null;
-      getServer().getPluginManager().disablePlugin(this);
+      if (runtime == null) getServer().getPluginManager().disablePlugin(this);
       throw exception;
     }
   }
 
   private PluginRuntime buildRuntime() throws Exception {
-    SetupPublisherSettings settings = new BukkitSettingsReader(this).read();
-    return PluginRuntime.start(this, settings);
+    SetupPublisherSettings settings =
+        BukkitSettingsReader.read(getConfig(), getDataFolder().toPath());
+    if (settings.profileSources().isEmpty()) saveBundledManifestIfMissing();
+    return PluginRuntime.start(this, settings, manifests, this::stopRuntime);
   }
 
   private void saveBundledManifestIfMissing() {
