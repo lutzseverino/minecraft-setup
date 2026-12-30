@@ -17,9 +17,10 @@ Keep `admission/` beside `publisher/` and release it independently using
 `admission-v…` tags. Admission listens at `LOWEST` and the setup gate at
 `HIGHEST`. Neither plugin requires the other.
 
-Admission keeps the vanilla whitelist on and empty. If startup fails it
-stays enabled and refuses everyone, including operators. AuthMe is a soft
-dependency so this also works when AuthMe is missing. Only AuthMe's
+Admission keeps the vanilla whitelist on and empty, even when startup fails.
+After a failed start it stays enabled and refuses everyone, including
+operators. AuthMe is a soft dependency so this also works when AuthMe is
+missing. If AuthMe stops later, Admission refuses everyone too. Only AuthMe's
 `RegisterEvent` identifies a new account for deletion if admission fails.
 
 The behaviour follows the first deployment's
