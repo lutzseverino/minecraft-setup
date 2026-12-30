@@ -64,6 +64,11 @@ public final class AuthMeAdapter implements AuthMeLoginListener.Confirmation {
   }
 
   @Override
+  public boolean enabled() {
+    return authMe.isEnabled();
+  }
+
+  @Override
   public boolean authenticated(Player candidate) {
     try {
       return authMe.isEnabled()

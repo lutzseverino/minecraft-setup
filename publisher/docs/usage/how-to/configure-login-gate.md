@@ -16,8 +16,8 @@
 
 Install and enable AuthMe 6 with `preventOtherCase: true` so account casing
 stays consistent. Set `gate.authme: true` and reload. The plugin requires
-AuthMe's LoginEvent and v3 API. It registers no Paper login or join handlers
-in this mode.
+AuthMe's LoginEvent and v3 API. In this mode setup is checked only after
+sign-in, never at Paper login.
 
 Join, then authenticate. Only after AuthMe confirms this connection does
 the gate check bypass and compliance. Missing confirmation logs a warning
@@ -34,6 +34,11 @@ mode is unknown, so the plugin refuses everyone whatever it was.
 If the plugin is running but cannot read setup state, for example after a
 failed save, it refuses everyone without the bypass permission. Restart after
 fixing the storage. `gate.failure-policy` changes neither case.
+
+With `gate.mode: enforce` and `gate.authme: true`, if AuthMe stops while the
+server is running, the plugin refuses everyone and disconnects players who
+haven't signed in. Those already signed in stay. Restart the server to run
+AuthMe again. In `off` and `advisory` mode the server stays open.
 
 Paper runs without the plugin if it cannot load the JAR at all, so check the
 console after replacing it.

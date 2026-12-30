@@ -135,6 +135,8 @@ function session(server, name, action, verify, locale = "en_GB") {
       return await verify(player, server, name, action);
     } finally {
       player.close();
+      // AuthMe can miss its sign-in prompt when a player reconnects at once.
+      await delay(300);
       for (const component of [...player.messages, player.disconnect]) {
         for (const code of component?.text.match(new RegExp(challenge, "gi")) ??
           [])

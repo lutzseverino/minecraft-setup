@@ -6,6 +6,7 @@ import com.lutzseverino.minecraftsetup.application.LoginGateDecision;
 import com.lutzseverino.minecraftsetup.application.LoginGateService;
 import com.lutzseverino.minecraftsetup.application.ManifestPublicationService;
 import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings;
+import com.lutzseverino.minecraftsetup.domain.GateMode;
 import com.lutzseverino.minecraftsetup.domain.GateOutcome;
 import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.SetupCompliancePolicy;
@@ -104,6 +105,7 @@ final class PluginRuntime implements AutoCloseable {
               new AuthMeLoginListener(authMe, loginGate, bypass, messages, plugin.getLogger());
           listener = login;
           authMe.register(plugin, login);
+          if (settings.gate().mode() == GateMode.ENFORCE) manager.registerEvents(login, plugin);
         } else {
           listener = new SetupLoginListener(loginGate, bypass, messages);
           manager.registerEvents(listener, plugin);

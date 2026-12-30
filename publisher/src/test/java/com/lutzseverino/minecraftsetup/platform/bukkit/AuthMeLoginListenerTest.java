@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.destroystokyo.paper.profile.PlayerProfile;
 import com.lutzseverino.minecraftsetup.application.ChallengeIssuer;
 import com.lutzseverino.minecraftsetup.application.ComplianceRepository;
 import com.lutzseverino.minecraftsetup.application.LoginGateService;
@@ -21,24 +22,30 @@ import com.lutzseverino.minecraftsetup.domain.ProfileId;
 import com.lutzseverino.minecraftsetup.domain.SetupCompliancePolicy;
 import com.lutzseverino.minecraftsetup.infrastructure.persistence.InMemoryChallengeRepository;
 import java.lang.reflect.Proxy;
+import java.net.InetAddress;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.Test;
 
 class AuthMeLoginListenerTest {
   private boolean connected = true;
+  private boolean running = true;
   private boolean confirmed;
   private boolean bypass;
   private int reads;
@@ -103,9 +110,15 @@ class AuthMeLoginListenerTest {
             },
             issuer);
     return new AuthMeLoginListener(
-        candidate -> {
-          assertSame(player, candidate);
-          return confirmed;
+        new AuthMeLoginListener.Confirmation() {
+          public boolean enabled() {
+            return running;
+          }
+
+          public boolean authenticated(Player candidate) {
+            assertSame(player, candidate);
+            return confirmed;
+          }
         },
         gate,
         "minecraftsetup.bypass",
@@ -141,6 +154,51 @@ class AuthMeLoginListenerTest {
     confirmed = true;
     listener.login(player);
     assertEquals(List.of("sendMessage Setup 0123-4567-89AB-CDEF"), messages);
+  }
+
+  @Test
+  void stoppedAuthMeRefusesNewConnections() {
+    var listener = listener(GateMode.ENFORCE);
+    var join = new PlayerJoinEvent(player, Component.empty());
+    assertEquals(AsyncPlayerPreLoginEvent.Result.ALLOWED, connect(listener).getLoginResult());
+    listener.join(join);
+    assertEquals(List.of(), messages);
+
+    running = false;
+    bypass = true;
+    var refused = connect(listener);
+    assertEquals(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, refused.getLoginResult());
+    assertEquals(Component.text("Unavailable"), refused.kickMessage());
+    listener.join(join);
+    assertEquals(List.of("kick Unavailable"), messages);
+  }
+
+  @Test
+  void stoppingAuthMeKicksOnlyPlayersWhoHaveNotSignedIn() {
+    var listener = listener(GateMode.ENFORCE);
+    var server = stub(Server.class, Map.of("getOnlinePlayers", List.of(player)));
+    confirmed = true;
+    listener.kickUnauthenticated(server);
+    assertEquals(List.of(), messages);
+    confirmed = false;
+    listener.kickUnauthenticated(server);
+    assertEquals(List.of("kick Unavailable"), messages);
+  }
+
+  private AsyncPlayerPreLoginEvent connect(AuthMeLoginListener listener) {
+    var address = InetAddress.getLoopbackAddress();
+    var profile = stub(PlayerProfile.class, Map.of());
+    var event = new AsyncPlayerPreLoginEvent("Alex", address, address, id, profile, "localhost");
+    listener.connect(event);
+    return event;
+  }
+
+  private static <T> T stub(Class<T> type, Map<String, Object> results) {
+    return type.cast(
+        Proxy.newProxyInstance(
+            type.getClassLoader(),
+            new Class<?>[] {type},
+            (proxy, method, args) -> results.get(method.getName())));
   }
 
   @Test
