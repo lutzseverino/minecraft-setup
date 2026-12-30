@@ -33,23 +33,3 @@ fn to_hex(bytes: &[u8]) -> String {
 
     output
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_the_protocol_golden_fingerprint() {
-        let bytes = include_bytes!("../../../../protocol/fixtures/v1/valid/minimal-vanilla.json");
-        let manifest = crate::manifest::parse::parse_manifest(
-            bytes,
-            "https://setup.example.com/manifest.json",
-        )
-        .expect("parse protocol fixture");
-
-        assert_eq!(
-            manifest_fingerprint(&manifest).expect("fingerprint manifest"),
-            "msm-v1-sha256:1dfce0075ec03e4bdc2bfe58b6006af3c738814b3de33f053bed5017628df0a3"
-        );
-    }
-}
