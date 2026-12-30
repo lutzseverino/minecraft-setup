@@ -14,6 +14,7 @@ import type {
   InstallPlanRequest,
   InstallProgress,
   LauncherDetection,
+  ManualCheck,
   RedeemSetupAttestationRequest,
   ResolvedServerManifest,
   ResolveServerManifestRequest,
@@ -211,7 +212,7 @@ export async function detectLaunchers() {
     {
       kind: "manual",
       status: "manual",
-      setupSupported: false,
+      setupSupported: true,
       detail: "Use this if your launcher is not listed.",
       confidence: 1,
     },
@@ -251,11 +252,15 @@ export async function resolveServerManifest(
     { request },
     {
       server: fallbackServer,
-      manifest: {
-        ...demoManifest,
-        server: { ...demoManifest.server, address },
-      },
-      manifestFingerprint: "sha256:browser-demo",
+      documents: [
+        {
+          manifest: {
+            ...demoManifest,
+            server: { ...demoManifest.server, address },
+          },
+          manifestFingerprint: "sha256:browser-demo",
+        },
+      ],
       updateStatus: "new_setup",
     },
   );
@@ -476,4 +481,19 @@ export async function exportDiagnostics() {
       summary: "Desktop app saves this report on your Desktop.",
     },
   );
+}
+
+export function selectManualProfile(request: InstallPlanRequest) {
+  return invokeOrFallback("select_manual_profile", { request }, null);
+}
+
+export function pickGameFolder() {
+  return invoke<string | null>("pick_game_folder");
+}
+
+export function checkManualInstallation(
+  request: InstallPlanRequest,
+  gameDir: string,
+) {
+  return invoke<ManualCheck>("check_manual_installation", { request, gameDir });
 }

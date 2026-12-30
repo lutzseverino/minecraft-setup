@@ -407,7 +407,7 @@ fn file_matches_hashes(path: &Path, hashes: &ManifestResourceHashes) -> Result<b
     Ok(checked)
 }
 
-fn file_digest<D>(path: &Path) -> Result<String, String>
+pub(super) fn file_digest<D>(path: &Path) -> Result<String, String>
 where
     D: Digest + Default,
 {
@@ -481,7 +481,7 @@ fn is_safe_file_name(file_name: &str) -> bool {
         .is_ok()
 }
 
-fn target_dir_name(target: SetupActionTarget) -> &'static str {
+pub(super) fn target_dir_name(target: SetupActionTarget) -> &'static str {
     match target {
         SetupActionTarget::Mods => "mods",
         SetupActionTarget::Resourcepacks => "resourcepacks",

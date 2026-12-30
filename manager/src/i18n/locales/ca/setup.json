@@ -1,0 +1,295 @@
+{
+  "app": {
+    "title": "Minecraft Setup Manager",
+    "subtitle": "Prepara el Minecraft per al servidor."
+  },
+  "applicationUpdate": {
+    "title": "Actualitzacions de l’aplicació",
+    "checking": "S’estan cercant actualitzacions...",
+    "current": "L’aplicació està al dia.",
+    "checkAgain": "Torna-ho a comprovar",
+    "compactAvailable": "Hi ha disponible la versió {{version}} de l’aplicació.",
+    "compactError": "No s’ha pogut acabar de comprovar si hi ha actualitzacions.",
+    "review": "Revisa",
+    "availableTitle": "Hi ha una actualització disponible",
+    "availableDetail": "Pots revisar la nova versió de l’aplicació.",
+    "consent": "Vols passar de la versió {{currentVersion}} a la {{version}}? L’aplicació baixarà i instal·larà l’actualització, es tancarà i es tornarà a obrir.",
+    "signatureTrust": "Abans d’instal·lar l’actualització, l’aplicació en comprova la signatura amb la clau que duu incorporada. El sistema operatiu comprova la identitat de l’editor per separat i pot mostrar un avís de confiança.",
+    "setupBusy": "Acaba la configuració en curs abans d’actualitzar l’aplicació.",
+    "releaseNotes": "Notes de la versió",
+    "later": "Més tard",
+    "updateAndRestart": "Actualitza i reinicia",
+    "updatingTitle": "S’està actualitzant l’aplicació",
+    "downloading": "S’està baixant l’actualització signada...",
+    "downloadProgress": "Progrés de la baixada de l’actualització",
+    "preparingDownload": "S’està preparant la baixada",
+    "downloaded": "S’han baixat {{downloaded}}",
+    "downloadedOf": "S’han baixat {{downloaded}} de {{total}}",
+    "installing": "S’ha acabat la baixada. S’està comprovant i instal·lant l’actualització...",
+    "restarting": "S’ha instal·lat l’actualització. S’està tornant a obrir l’aplicació...",
+    "readyTitle": "Actualització instal·lada",
+    "readyDetail": "S’ha instal·lat l’actualització, però l’aplicació no s’ha pogut tornar a obrir automàticament.",
+    "restartNow": "Reinicia ara",
+    "errorTitle": "Problema amb l’actualització",
+    "errorDetail": "No s’ha pogut acabar o confirmar l’actualització. Pots continuar fent servir l’aplicació i tornar-ho a provar.",
+    "dismiss": "Tanca",
+    "tryAgain": "Torna-ho a provar"
+  },
+  "common": {
+    "continue": "Continua",
+    "done": "Fet"
+  },
+  "status": {
+    "pending": "En espera",
+    "working": "En curs",
+    "ready": "A punt",
+    "review": "Revisa",
+    "blocked": "Problema",
+    "info": "Informació"
+  },
+  "steps": {
+    "ariaLabel": "Progrés de la configuració",
+    "server": "Servidor",
+    "launcher": "Llançador",
+    "profile": "Perfil",
+    "install": "Passos",
+    "validate": "Comprovació",
+    "done": "Fet"
+  },
+  "launchers": {
+    "official": {
+      "label": "Minecraft Launcher",
+      "detail": "La millor opció si fas servir l’aplicació oficial del Minecraft."
+    },
+    "sklauncher": {
+      "label": "SKlauncher",
+      "detail": "Tria aquesta opció si jugues amb l’SKlauncher."
+    },
+    "manual": {
+      "label": "Configuració manual",
+      "detail": "Comprova els fitxers d’una carpeta del joc sense modificar-los."
+    }
+  },
+  "profiles": {
+    "lowEnd": {
+      "label": "Baix consum",
+      "detail": "Per a portàtils antics o targetes gràfiques poc potents."
+    },
+    "balanced": {
+      "label": "Recomanat",
+      "detail": "Una bona opció per a la majoria de jugadors."
+    },
+    "shaders": {
+      "label": "Ombrejadors",
+      "detail": "Per a ordinadors potents que admeten efectes d’il·luminació avançats."
+    },
+    "dynamic": {
+      "light": "Inclou menys extres per als ordinadors més lents.",
+      "standard": "Una bona opció per a la majoria d’ordinadors.",
+      "shaders": "Inclou efectes visuals addicionals per a ordinadors potents."
+    }
+  },
+  "server": {
+    "eyebrow": "Servidor",
+    "title": "Tria un servidor.",
+    "lead": "Introdueix l’adreça del servidor. L’aplicació n’obté la configuració i et mostra què vol afegir o actualitzar.",
+    "addTitle": "Afegeix un servidor",
+    "addressLabel": "Adreça del servidor",
+    "addressPlaceholder": "play.example.com",
+    "help": "Fes servir l’adreça que introdueixes al Minecraft. L’aplicació hi cercarà la configuració.",
+    "codeLabel": "Codi de configuració (opcional)",
+    "codePlaceholder": "0123-4567-89AB-CDEF",
+    "codeHelp": "Introdueix-lo només si el Minecraft t’ha mostrat un codi de configuració en intentar entrar al servidor.",
+    "fetch": "Obtén la configuració",
+    "checking": "S’està comprovant",
+    "continue": "Continua",
+    "errorLabel": "No s’ha pogut obtenir la configuració",
+    "savedTitle": "Servidors desats",
+    "emptySaved": "Els servidors que afegeixis apareixeran aquí.",
+    "unknownName": "Aquest servidor",
+    "resolved": {
+      "detail": "Versió {{version}} de la configuració per al Minecraft {{minecraft}}."
+    },
+    "status": {
+      "newSetup": "Configuració nova",
+      "upToDate": "Al dia",
+      "updateAvailable": "Actualitza"
+    }
+  },
+  "launcher": {
+    "eyebrow": "Llançador",
+    "title": "Tria el llançador.",
+    "lead": "Tria el llançador o comprova una instal·lació existent.",
+    "scanAgain": "Torna a cercar",
+    "errorLabel": "No s’han pogut comprovar els llançadors",
+    "cardTitle": "Llançadors",
+    "unavailable": "No s’ha trobat en aquest ordinador.",
+    "notSupported": "Més endavant s’admetrà aquest llançador.",
+    "status": {
+      "found": "Trobat",
+      "notFound": "No s’ha trobat",
+      "notSupported": "Encara no està disponible",
+      "scanning": "S’està cercant"
+    }
+  },
+  "profile": {
+    "eyebrow": "Perfil",
+    "title": "Tria un perfil.",
+    "lead": "Tria una configuració aprovada per {{server}}.",
+    "continue": "Mostra els passos",
+    "building": "S’estan preparant els passos",
+    "errorLabel": "No s’han pogut preparar els passos",
+    "missingSelection": "Tria una configuració abans de continuar.",
+    "memory": "{{memory}} MB de RAM",
+    "serverCardTitle": "Configuració del servidor",
+    "manifestVersion": "Versió {{version}} de la configuració"
+  },
+  "install": {
+    "eyebrow": "Passos",
+    "title": "Revisa els passos de configuració.",
+    "lead": "Es comprovarà el Fabric, es crearà una carpeta nova per al joc i s’afegirà un perfil al llançador.",
+    "run": "Configura",
+    "running": "S’està configurant",
+    "check": "Comprova la configuració",
+    "checking": "S’està comprovant la configuració",
+    "cardTitle": "Passos de configuració",
+    "emptyLog": "[en espera] Tot a punt per crear la configuració local.",
+    "failedLog": "[problema] {{message}}",
+    "unsupported": {
+      "label": "Aquesta configuració requereix una versió més recent de l’aplicació",
+      "detail": "Alguns passos encara no estan disponibles. No es farà cap canvi fins que es puguin completar tots amb seguretat."
+    },
+    "actionStatus": {
+      "add": "Afegeix",
+      "update": "Actualitza",
+      "remove": "Elimina",
+      "verify": "Comprova",
+      "notImplemented": "Encara no està disponible"
+    },
+    "targets": {
+      "mods": "mods",
+      "resourcepacks": "paquets de recursos",
+      "shaderpacks": "paquets d’ombrejadors",
+      "config": "fitxers de configuració"
+    },
+    "resourceSource": {
+      "direct": "Prové de {{host}}. Es comprova amb {{hash}} abans de fer-lo servir.",
+      "modrinth": "Projecte {{project}} de Modrinth, versió {{version}}. Es comprova la baixada abans de fer-la servir."
+    },
+    "actions": {
+      "verify_loader": {
+        "label": "Comprova la versió del Minecraft",
+        "detail": "Comprova que el carregador adequat estigui disponible."
+      },
+      "install_loader": {
+        "label": "Instal·la el Fabric",
+        "detail": "Afegeix el Fabric si el servidor el necessita."
+      },
+      "ensure_game_directory": {
+        "label": "Crea una carpeta nova per al joc",
+        "detail": "Fes servir una carpeta separada amb el nom {{subject}}."
+      },
+      "ensure_launcher_profile": {
+        "label": "Afegeix el perfil al llançador",
+        "detail": "Crea o actualitza {{subject}} al llançador."
+      },
+      "sync_resource": {
+        "label": "Afegeix {{subject}}",
+        "detail": "Baixa’l o actualitza’l a {{target}}."
+      },
+      "remove_resource": {
+        "label": "Elimina {{subject}}",
+        "detail": "Elimina aquest fitxer gestionat de {{target}}."
+      },
+      "write_server_entry": {
+        "label": "Afegeix el servidor",
+        "detail": "Afegeix {{subject}} a la llista de servidors del Minecraft."
+      },
+      "write_setup_receipt": {
+        "label": "Desa el registre de configuració",
+        "detail": "Desa aquesta configuració per poder cercar actualitzacions més endavant."
+      },
+      "validate_setup": {
+        "label": "Comprova-ho tot",
+        "detail": "Comprova els fitxers locals i el perfil del llançador."
+      }
+    }
+  },
+  "progressLog": {
+    "title": "Registre"
+  },
+  "diagnostics": {
+    "eyebrow": "Comprovació",
+    "title": "Comprova la configuració.",
+    "lead": "Aquestes comprovacions revisen els fitxers de configuració locals.",
+    "checks": {
+      "local_setup": {
+        "label": "Configuració local",
+        "detail": "No s’ha pogut comprovar la configuració. {{message}}"
+      },
+      "manifest": {
+        "label": "Configuració carregada",
+        "detail": "El Minecraft, el Fabric, el servidor i els mods estan a punt."
+      },
+      "loader_version": {
+        "label": "Versió del Minecraft",
+        "detail": "La versió del Minecraft i el carregador estan instal·lats."
+      },
+      "game_directory": {
+        "label": "Carpeta separada del joc",
+        "detail": "La carpeta del joc està a punt."
+      },
+      "launcher_profile": {
+        "label": "Perfil del llançador",
+        "detail": "El perfil del llançador està a punt."
+      },
+      "mods_directory": {
+        "label": "Carpeta de mods",
+        "detail": "La carpeta de mods està a punt."
+      },
+      "managed_resources": {
+        "label": "Fitxers de configuració",
+        "detail": "Els fitxers sol·licitats coincideixen amb les versions previstes."
+      },
+      "setup_receipt": {
+        "label": "Fitxer de configuració",
+        "detail": "S’ha desat el fitxer de configuració."
+      },
+      "server_entry": {
+        "label": "Servidor desat",
+        "detail": "El servidor és a la llista de servidors del Minecraft."
+      },
+      "setup_attestation": {
+        "label": "Confirmació del servidor",
+        "detail": "Configuració comprovada. Ja pots entrar a {{server}}.",
+        "failed": "La configuració local està a punt, però el servidor no ha acceptat el codi. {{message}}",
+        "expired": "Aquest codi de configuració ha caducat. Torna a connectar-te al servidor per obtenir-ne un de nou."
+      }
+    }
+  },
+  "done": {
+    "eyebrow": "Fet",
+    "title": "La configuració local està a punt.",
+    "lead": "La carpeta nova del joc i el fitxer de configuració estan a punt en aquest ordinador.",
+    "export": "Exporta l’informe",
+    "startOver": "Torna a començar",
+    "summary": {
+      "label": "Configuració completada",
+      "detail": "Perfil {{profile}} · Llançador {{launcher}}"
+    },
+    "reportTitle": "Informe",
+    "reportFailed": "No s’ha pogut exportar l’informe. {{message}}"
+  },
+  "manual": {
+    "title": "Comprovar una instal·lació manual",
+    "mismatch": "Falta o no coincideix: {{resource}}.",
+    "lead": "Comprova els fitxers del perfil triat sense modificar res. Les versions del Minecraft i del carregador només són informatives.",
+    "versions": "Versions necessàries",
+    "folder": "Carpeta del joc",
+    "browse": "Explora",
+    "dialogError": "No s’ha pogut obrir el selector de carpetes. Escriu el camí de la carpeta.",
+    "match": "Tots els fitxers coincideixen amb el perfil triat.",
+    "unmanaged": "Fitxers no gestionats (s’ignoren)",
+    "checkOnly": "Només comprovació"
+  }
+}

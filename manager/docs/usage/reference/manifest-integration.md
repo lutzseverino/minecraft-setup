@@ -7,15 +7,22 @@ and HTTPS publication behavior.
 
 ## Discovery
 
-For `play.example.com:25566`, the manager checks:
+For `play.example.com:25566`, the manager requests
+`https://play.example.com/.well-known/minecraft-setup-manager/profiles.json`.
+Only HTTP 404 at that step selects `manifest.json` in the same directory.
+A direct manifest URL skips the index. The Minecraft port does not affect
+HTTPS discovery. Local development can use a direct loopback HTTP URL.
 
-```text
-https://play.example.com/.well-known/minecraft-setup-manager/manifest.json
-```
+The [protocol 1.2.0 index](../../../../protocol/spec/v1/profile-index.md) binds
+one to sixteen ordered profile IDs to distinct same-origin HTTPS manifest URLs
+and whole-document fingerprints. Each document must contain just its listed
+profile. All must share a manifest ID because that ID and the entered address
+identify one saved server. Any failure rejects the entire list. Each check
+requests fresh JSON documents of at most 1 MiB each.
 
-The Minecraft port is not reused for HTTPS. Players may also enter a direct
-manifest URL. Public manifests and resources require HTTPS; literal loopback
-HTTP is accepted only for local development.
+Players start with the first profile unless their saved choice is still
+approved. Reopen the saved server and choose another profile to switch.
+A single manifest can still offer several profiles with a shared fingerprint.
 
 ## Consumer Behavior
 
@@ -36,10 +43,20 @@ Plan and apply commands carry the fingerprint shown during review. If the saved
 manifest changes, the player must review the new plan before anything is
 applied.
 
-Every selected resource has an explicit destination filename. The manager
+Every selected resource has an explicit destination filename. Automated setup
 verifies direct resource hashes and resolves pinned Modrinth metadata against
 the declared project, version, Minecraft version, loader, primary filename,
 size, CDN URL, and SHA-512 digest.
+
+Manual checks use every declared hash and consult Modrinth only for resources
+without hashes. Every selected file must match at its exact `target/fileName`,
+including files marked `required: false`. Other files directly inside the
+selected target directories are reported separately and ignored. Minecraft
+and loader versions are informational.
+
+With a setup code the backend repeats validation and sends the same
+[attestation](../../../../protocol/spec/v1/attestation.md) for either route,
+using the selected profile ID and the fingerprint of its complete manifest.
 
 ## Updating The Protocol
 

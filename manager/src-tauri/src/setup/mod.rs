@@ -1,5 +1,5 @@
 use crate::app_state::InstalledResourceSnapshot;
-use crate::commands::InstallPlan;
+use crate::commands::{InstallPlan, SetupActionIntent, SetupActionKind};
 use crate::launcher::{self, LauncherProfileResult, LauncherProfileValidation};
 use crate::manifest::schema::SetupManifest;
 use crate::minecraft::fabric_installer::{self, LoaderInstallResult};
@@ -69,51 +69,71 @@ pub fn validate_client(
 
 pub fn installed_resources(
     manifest: &SetupManifest,
-    profile: &str,
+    plan: &InstallPlan,
     local_install: &LocalInstallResult,
 ) -> Result<Vec<InstalledResourceSnapshot>, String> {
-    crate::manifest::selected_resources(manifest, profile)
-        .into_iter()
-        .map(|resource| {
-            let result = local_install
-                .resource_results
-                .iter()
-                .find(|result| {
-                    result.resource_id == resource.id
-                        && matches!(
-                            result.action,
-                            ManagedResourceAction::Downloaded | ManagedResourceAction::Verified
-                        )
-                })
-                .ok_or_else(|| {
-                    format!(
-                        "Managed resource {} was not verified after setup.",
-                        resource.id
+    let mut owned = Vec::new();
+    for resource in crate::manifest::selected_resources(manifest, &plan.profile) {
+        let result = local_install
+            .resource_results
+            .iter()
+            .find(|result| {
+                result.resource_id == resource.id
+                    && matches!(
+                        result.action,
+                        ManagedResourceAction::Downloaded | ManagedResourceAction::Verified
                     )
-                })?;
-            let file_name = result.file_name.clone().ok_or_else(|| {
-                format!(
-                    "Managed resource {} has no installed file name.",
-                    resource.id
-                )
-            })?;
-            let hashes = result.hashes.clone().ok_or_else(|| {
-                format!(
-                    "Managed resource {} has no verified file hash.",
-                    resource.id
-                )
-            })?;
-
-            Ok(InstalledResourceSnapshot {
-                id: resource.id.clone(),
-                name: resource.name.clone(),
-                target: resource.target.clone(),
-                file_name: Some(file_name),
-                source: resource.source.clone(),
-                hashes,
             })
-        })
-        .collect()
+            .ok_or_else(|| {
+                format!(
+                    "Managed resource {} was not verified after setup.",
+                    resource.id
+                )
+            })?;
+        let file_name = result.file_name.clone().ok_or_else(|| {
+            format!(
+                "Managed resource {} has no installed file name.",
+                resource.id
+            )
+        })?;
+        let hashes = result.hashes.clone().ok_or_else(|| {
+            format!(
+                "Managed resource {} has no verified file hash.",
+                resource.id
+            )
+        })?;
+
+        // Matching bytes alone do not grant ownership on a later switch.
+        let previously_owned = plan.actions.iter().any(|action| {
+            if action.resource_id.as_ref() != Some(&resource.id) {
+                return false;
+            }
+            match action.kind {
+                SetupActionKind::SyncResource => action.intent == SetupActionIntent::Verify,
+                SetupActionKind::RemoveResource => {
+                    action.file_name == result.file_name
+                        && action.target
+                            == Some(managed_resources::setup_action_target(
+                                resource.target.clone(),
+                            ))
+                        && action.expected_hashes == result.hashes
+                }
+                _ => false,
+            }
+        });
+        if result.action == ManagedResourceAction::Verified && !previously_owned {
+            continue;
+        }
+        owned.push(InstalledResourceSnapshot {
+            id: resource.id.clone(),
+            name: resource.name.clone(),
+            target: resource.target.clone(),
+            file_name: Some(file_name),
+            source: resource.source.clone(),
+            hashes,
+        });
+    }
+    Ok(owned)
 }
 
 #[cfg(test)]
@@ -134,7 +154,7 @@ mod tests {
             sha512: Some("a".repeat(128)),
             sha256: None,
         };
-        let local_install = LocalInstallResult {
+        let mut local_install = LocalInstallResult {
             game_dir: PathBuf::from("game"),
             receipt_path: PathBuf::from("receipt"),
             resource_results: vec![ManagedResourceResult {
@@ -147,11 +167,27 @@ mod tests {
             log: vec![],
         };
 
-        let resources = installed_resources(&manifest(), "balanced", &local_install)
-            .expect("build installed state");
+        let plan = crate::manifest::build_install_plan(
+            &manifest(),
+            &crate::commands::InstallPlanRequest {
+                server_id: "example".into(),
+                profile: "balanced".into(),
+                manifest_fingerprint: String::new(),
+                launcher: crate::commands::LauncherKind::Official,
+            },
+            crate::commands::ServerUpdateStatus::NewSetup,
+            None,
+        )
+        .unwrap();
+        let resources =
+            installed_resources(&manifest(), &plan, &local_install).expect("build installed state");
 
         assert_eq!(resources[0].file_name.as_deref(), Some("resolved.jar"));
         assert_eq!(resources[0].hashes, hashes);
+        local_install.resource_results[0].action = ManagedResourceAction::Verified;
+        assert!(installed_resources(&manifest(), &plan, &local_install)
+            .unwrap()
+            .is_empty());
     }
 
     fn manifest() -> SetupManifest {

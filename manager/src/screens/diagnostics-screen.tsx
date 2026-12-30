@@ -45,9 +45,13 @@ export function DiagnosticsScreen({
       <div className="grid gap-2">
         {result?.checks.map((check) => (
           <StatusRow
-            detail={t(`diagnostics.checks.${check.id}.detail`, {
-              defaultValue: check.detail,
-            })}
+            detail={
+              check.id === "setup_attestation" || check.status === "fail"
+                ? check.detail
+                : t(`diagnostics.checks.${check.id}.detail`, {
+                    defaultValue: check.detail,
+                  })
+            }
             key={check.id}
             label={t(`diagnostics.checks.${check.id}.label`, {
               defaultValue: check.label,

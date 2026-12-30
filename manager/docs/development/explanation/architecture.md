@@ -35,7 +35,7 @@ suite and golden fingerprints must match before a protocol update is accepted.
 - `src-tauri/src/app_state/` owns saved servers and durable update state.
 - `src-tauri/src/server/` owns server address normalization, manifest discovery,
   and the optional setup-attestation exchange.
-- `src-tauri/src/manifest/` owns setup manifest schema, fetching, validation, and
+- `src-tauri/src/manifest/` owns approved index and manifest fetching, validation, and
   fingerprinting.
 - `src-tauri/src/launcher/` owns launcher adapter boundaries.
   `minecraft_profiles.rs` owns the shared `launcher_profiles.json` storage used
@@ -50,21 +50,21 @@ hash and URL policy, and portable path names. Filesystem owners repeat path and
 symlink checks before mutation as defense in depth.
 
 Every protocol resource declares one explicit destination filename. Destination
-ownership is globally unique across profiles using a case-folded comparison, so
-changing profiles cannot transfer a path between resource IDs. Modrinth remains
+ownership is unique within each manifest using a case-folded comparison. Modrinth remains
 a resolution adapter, but its selected primary file must match that declared
 destination.
 
-The validated manifest is cached as the current checked snapshot. Plan, apply,
-and validation requests carry the fingerprint shown by the UI and fail if it no
-longer matches that snapshot. App state and cached manifests use serialized,
+The manager validates the entire index before caching any member. One saved
+server holds the ordered approvals and one cached document per index position.
+Single manifests use the original cache and state fields. Preview, apply,
+validation and redemption select the cached document by profile and verify its
+server identity and fingerprint against the saved approval and UI request. App state and cached manifests use serialized,
 atomic writes so a crash cannot truncate the only durable copy.
 
 ### Dependency Direction
 
 React screens call typed functions from `src/lib/tauri.ts`. They do not import
-`@tauri-apps/api` directly and do not know filesystem paths or launcher profile
-formats.
+`@tauri-apps/api` directly or construct managed paths and launcher profiles.
 
 The same boundary wraps Tauri plugin guest APIs. React receives plain update
 metadata and normalized progress while `src/lib/tauri.ts` retains the opaque
@@ -100,9 +100,15 @@ resources and pinned Modrinth files, writes a setup receipt, creates or updates
 the optional `servers.dat` entry and an official Minecraft Launcher or stable
 SKlauncher 3.2 profile, validates those local files and launcher settings, and
 exports a small report.
+Manual setup saves the profile preference before the folder check, leaving
+installed state and file ownership unchanged. A Rust
+command uses `tauri-plugin-dialog` to return a chosen path. The webview gets
+no dialog plugin permissions. `minecraft/manual.rs` reads the folder and
+compares observed paths and digests against the selected resources.
+
 When the player enters a setup code, the backend repeats local validation and
 redeems that code against the approved manifest origin. React never submits an
-attestation directly.
+attestation directly. Structured problem codes let both routes display the same localized expiry message.
 
 Updater-enabled release builds also perform a non-blocking application update
 check.

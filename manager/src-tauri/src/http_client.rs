@@ -15,6 +15,32 @@ use crate::manifest::validation::{is_allowed_download, is_loopback_host, is_non_
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
+// Only an actual HTTP 404 means absence. Always revalidate discovery as a
+// whole, without a conditional request or reuse of stale cached documents.
+pub fn setup_document(url: &str) -> Result<Option<Vec<u8>>, String> {
+    let (url, addresses) = prepare_url(url)?;
+    let response = client(true, &url, &addresses)?
+        .get(url)
+        .header(reqwest::header::CACHE_CONTROL, "no-cache")
+        .send()
+        .map_err(|error| format!("Could not retrieve the server setup: {error}"))?;
+    match response.status().as_u16() {
+        404 => return Ok(None),
+        200 => (),
+        status => return Err(format!("The setup server returned HTTP {status}.")),
+    }
+    let json = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|media| media.trim().eq_ignore_ascii_case("application/json"));
+    if !json {
+        return Err("Expected application/json from the setup server.".into());
+    }
+    read_limited(response, 1024 * 1024, "setup document").map(Some)
+}
+
 pub fn get_bytes(url: &str, max_bytes: u64, description: &str) -> Result<Vec<u8>, String> {
     let response = get(url, description)?;
     read_limited(response, max_bytes, description)
@@ -53,12 +79,27 @@ pub fn download_to_path(
     Ok(copied)
 }
 
+#[derive(Debug, Serialize)]
+pub struct PostError {
+    pub code: Option<String>,
+    pub message: String,
+}
+
+impl From<String> for PostError {
+    fn from(message: String) -> Self {
+        Self {
+            code: None,
+            message,
+        }
+    }
+}
+
 pub fn post_json<Request: Serialize, ResponseBody: DeserializeOwned>(
     url: &str,
     body: &Request,
     max_response_bytes: u64,
     description: &str,
-) -> Result<ResponseBody, String> {
+) -> Result<ResponseBody, PostError> {
     let (url, addresses) = prepare_url(url)?;
     let response = client(false, &url, &addresses)?
         .post(url)
@@ -68,12 +109,12 @@ pub fn post_json<Request: Serialize, ResponseBody: DeserializeOwned>(
     let status = response.status();
     let bytes = read_limited(response, max_response_bytes, description)?;
 
-    if !status.is_success() {
+    if status.as_u16() != 200 {
         return Err(protocol_error_message(status.as_u16(), &bytes, description));
     }
 
     serde_json::from_slice(&bytes)
-        .map_err(|error| format!("The {description} returned an invalid response: {error}"))
+        .map_err(|error| format!("The {description} returned an invalid response: {error}").into())
 }
 
 fn get(url: &str, description: &str) -> Result<Response, String> {
@@ -132,7 +173,12 @@ fn redirect_policy(attempt: Attempt<'_>) -> Action {
         .previous()
         .last()
         .is_some_and(|previous| has_same_origin(previous, attempt.url()));
-    if same_origin && is_allowed_download(attempt.url(), true) {
+    if same_origin
+        && attempt.url().username().is_empty()
+        && attempt.url().password().is_none()
+        && attempt.url().fragment().is_none()
+        && is_allowed_download(attempt.url(), true)
+    {
         attempt.follow()
     } else {
         attempt.error("redirected outside the secure download origin")
@@ -191,7 +237,7 @@ fn has_same_origin(left: &Url, right: &Url) -> bool {
         && left.port_or_known_default() == right.port_or_known_default()
 }
 
-fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> String {
+fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> PostError {
     #[derive(serde::Deserialize)]
     struct Problem {
         code: Option<String>,
@@ -200,12 +246,13 @@ fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> Strin
     let code = serde_json::from_slice::<Problem>(bytes)
         .ok()
         .and_then(|problem| problem.code);
-    match code.as_deref() {
+    let message = match code.as_deref() {
+        Some("invalid_request") => "The server could not read this setup request.".into(),
         Some("challenge_invalid") => {
             "That setup code is not valid. Check the code shown by Minecraft.".to_string()
         }
         Some("challenge_expired") => {
-            "That setup code expired. Try joining the server again to get a new code.".to_string()
+            "This setup code has expired. Reconnect to the server to get a new one.".to_string()
         }
         Some("fingerprint_mismatch") => {
             "The server setup changed. Check the server again and apply the new setup.".to_string()
@@ -220,12 +267,48 @@ fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> Strin
             "The server could not save this setup check. Try again soon.".to_string()
         }
         _ => format!("The {description} returned HTTP {status}."),
-    }
+    };
+    PostError { code, message }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_real_404_signals_absence_and_only_json_200_supplies_bytes() {
+        for (status, media, expected) in [
+            (404, "text/plain", Some(None)),
+            (500, "application/json", None),
+            (304, "application/json", None),
+            (206, "application/json", None),
+            (200, "text/plain", None),
+            (
+                200,
+                "application/json; charset=utf-8",
+                Some(Some(b"{}".to_vec())),
+            ),
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/profiles.json", listener.local_addr().unwrap());
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut req = [0; 4096];
+                assert!(stream.read(&mut req).unwrap() > 0);
+                write!(stream,"HTTP/1.1 {status} Test\r\nContent-Type: {media}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}").unwrap();
+            });
+            assert_eq!(setup_document(&url).ok(), expected);
+            server.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn expired_code_is_structured() {
+        let problem = protocol_error_message(410, br#"{"code":"challenge_expired"}"#, "setup");
+        assert_eq!(problem.code.as_deref(), Some("challenge_expired"));
+        assert!(protocol_error_message(410, b"challenge_expired", "setup")
+            .code
+            .is_none());
+    }
 
     #[test]
     fn allows_https_and_loopback_http() {
