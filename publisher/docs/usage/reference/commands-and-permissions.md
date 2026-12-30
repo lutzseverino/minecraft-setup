@@ -9,7 +9,7 @@
 | `status` | Shows active approvals, gate mode and HTTP state |
 | `validate` | Checks all configured sources without activating them |
 | `publish` | Validates, publishes and activates the whole set |
-| `reload` | Reloads configuration, approvals, messages and listeners. Clears pending codes on success |
+| `reload` | Reloads configuration, approvals, messages and listeners. Clears pending codes on success. A failed reload keeps the previous setup running. |
 
 ## Permissions
 
