@@ -16,7 +16,7 @@ Both permission nodes default to false, including for operators.
 | `/invite create <player>` | issue | Issue a seven-day, single-use invitation. |
 | `/invite cancel <player>` | issue | Cancel a live invitation. |
 | `/invite list` | issue | Show visible pending invitations and, for managers, members. |
-| `/invite revoke <player>` | manage | End membership, cancel recoveries, remove the whitelist entry and disconnect the player. |
+| `/invite revoke <player>` | manage | End membership, cancel recoveries and disconnect the player. |
 | `/invite recover <player> <new>` | manage | Invite the new name to take over the old membership. |
 
 Use the exact case of the player's name. Offline UUIDs depend on case. Names
@@ -32,6 +32,16 @@ Then Admission disconnects the old name. Transfer passwords, permissions,
 inventory and other player data separately. Cancellation or expiry leaves
 the old membership intact.
 
+## AuthMe accounts
+
+If a player registers but leaves or is refused before becoming a member,
+Admission deletes the new account. With a live invitation they can reconnect,
+enter the code and register again. Admission never deletes an existing account.
+
+A server stop between registration and login or a cleanup warning can leave
+an account behind. Confirm it was an unfinished registration before running
+`authme unregister <name>` in the console.
+
 ## Messages
 
 Under `plugins/MinecraftAdmission/`, `config.yml` has one setting,
@@ -46,13 +56,14 @@ Dates use the server time zone.
 Back up `admission.json` in the same directory with the server stopped.
 Restore it before starting Paper. It holds memberships, invitation digests
 and the complete UTC audit history. A missing file starts an empty roster.
-Malformed, unreadable or newer records stop the plugin without replacement.
-A failed save leaves the prior state in effect.
+Admission leaves damaged, unreadable or newer records untouched. A failed
+save leaves the prior state in effect.
 
-Admission turns on the vanilla whitelist before startup checks and reconciles
-it with members on startup. It records removals and updates the mirror as
-members join or leave. Keep the whitelist enabled. If the plugin fails or
-is missing, Paper uses its last whitelist and vanilla operator rules.
-Pending invitations cannot grant access. Check the startup error and the
-whitelist before reopening the server, especially if startup failed before
-the first reconciliation.
+If startup fails, Admission refuses everyone, including members, whitelisted
+players and operators. Check the MinecraftAdmission error in the console.
+Stop the server, fix the problem or restore the file from backup, then restart.
+
+Keep the vanilla whitelist on and empty. Admission enables it and records
+each removal before clearing it at startup. Manual entries are removed at
+the next successful start. If Paper cannot load the plugin at all, the empty
+whitelist keeps players out but vanilla operators can still join.

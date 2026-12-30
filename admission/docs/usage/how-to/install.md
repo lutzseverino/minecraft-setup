@@ -6,8 +6,8 @@ Use the console to admit the first member, even if the owner is an operator.
 
 1. Check the [requirements](../../../README.md). Confirm that Paper runs with
    `online-mode=false` and that AuthMe handles registration and passwords.
-2. Stop the server and back up `whitelist.json`. On first start, Admission
-   removes and audits all existing entries. Keep the console private.
+2. Stop the server and back up `whitelist.json`. Admission records and removes
+   all entries at each start. Keep the console private.
 3. Put `MinecraftAdmission-<version>.jar` in `plugins/` and start Paper.
 4. Run `invite create Alex` in the console, using the owner's exact name.
    Deliver the console code privately. The invitation expires in seven days.
@@ -21,7 +21,7 @@ Use the console to admit the first member, even if the owner is an operator.
 ## Verification
 
 Run `invite list` in the console and check that the owner appears as a member.
-Check `whitelist list` for the same name. On reconnect the owner should see no
+Check that `whitelist list` is empty. On reconnect the owner should see no
 invitation dialog.
 
 ## Notes

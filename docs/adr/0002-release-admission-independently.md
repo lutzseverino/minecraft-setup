@@ -17,6 +17,11 @@ Keep `admission/` beside `publisher/` and release it independently using
 `admission-v…` tags. Admission listens at `LOWEST` and the setup gate at
 `HIGHEST`. Neither plugin requires the other.
 
+Admission keeps the vanilla whitelist on and empty. If startup fails it
+stays enabled and refuses everyone, including operators. AuthMe is a soft
+dependency so this also works when AuthMe is missing. Only AuthMe's
+`RegisterEvent` identifies a new account for deletion if admission fails.
+
 The behaviour follows the first deployment's
 [invitations contract](https://github.com/lutzseverino/homelab/blob/8bf54e7674908c7b8069482fbcbed32ec9b3b6c0/game/contracts/invitations.json),
 which changes there first.

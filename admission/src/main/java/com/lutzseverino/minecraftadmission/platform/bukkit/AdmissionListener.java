@@ -101,15 +101,28 @@ public final class AdmissionListener implements Listener {
     sessions.quit(player.getUniqueId(), player.getConnection().getAddress());
   }
 
+  private void kick(Player player, String reason) {
+    if (player.isOnline()) player.kick(messages.render(reason, player.locale(), Map.of()));
+  }
+
+  public void registered(Player player) {
+    sessions.registered(
+        player.getUniqueId(),
+        player.isOnline() ? player.getConnection().getAddress() : null,
+        reason -> kick(player, reason),
+        () -> auth.unregister(player));
+  }
+
   public void login(Player player) {
-    if (player == null || !player.isOnline()) return;
+    if (!player.isOnline()) return;
     String result =
         sessions.login(
-            player.getUniqueId(), player.getConnection().getAddress(), auth.authenticated(player));
-    if (result == null) return;
-    if (result.equals("invite.accepted"))
+            player.getUniqueId(),
+            player.getConnection().getAddress(),
+            auth.authenticated(player),
+            reason -> kick(player, reason));
+    if ("invite.accepted".equals(result))
       player.sendMessage(
           messages.render(result, player.locale(), Map.of("player", player.getName())));
-    else player.kick(messages.render(result, player.locale(), Map.of()));
   }
 }

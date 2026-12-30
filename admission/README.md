@@ -9,9 +9,10 @@ version required by your server (at least 21), and AuthMe 6. The target setup
 uses Paper 26.3, AuthMe 6.0.1 and LuckPerms. The setup publisher is optional.
 
 > [!WARNING]
-> Back up the vanilla whitelist before installing. Admission enables it and
-> removes every entry outside its membership records, including **all existing
-> entries on a fresh install**. It records each removal.
+> Back up the vanilla whitelist before installing. Admission keeps it on and
+> empty. Each start records and removes every entry, including manual additions.
+> If startup fails, nobody can join, even operators. Check the console, fix
+> the problem and restart.
 
 Put `MinecraftAdmission-<version>.jar` from
 [Releases](https://github.com/lutzseverino/minecraft-setup/releases) in
