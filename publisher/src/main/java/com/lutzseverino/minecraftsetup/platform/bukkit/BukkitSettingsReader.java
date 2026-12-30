@@ -46,15 +46,6 @@ public final class BukkitSettingsReader {
             enumValue(FailurePolicy.class, required(config, "gate.failure-policy")),
             DurationParser.parse(required(config, "gate.challenge-ttl")),
             required(config, "gate.bypass-permission"));
-    String catalog = config.getString("messages.catalog", "");
-    SetupPublisherSettings.Messages messages =
-        !catalog.isBlank()
-            ? new SetupPublisherSettings.CatalogSettings(
-                ownedPath(dataDirectory, catalog), required(config, "messages.setup-manager-url"))
-            : new SetupPublisherSettings.MessageSettings(
-                required(config, "messages.setup-required"),
-                required(config, "messages.setup-outdated"),
-                required(config, "messages.service-unavailable"));
     return new SetupPublisherSettings(
         source,
         sources,
@@ -63,7 +54,29 @@ public final class BukkitSettingsReader {
         output,
         http,
         gate,
-        messages);
+        messages(config, dataDirectory));
+  }
+
+  public static SetupPublisherSettings.Messages messages(
+      ConfigurationSection config, Path dataDirectory) {
+    String catalog = config.getString("messages.catalog", "");
+    return !catalog.isBlank()
+        ? new SetupPublisherSettings.CatalogSettings(
+            ownedPath(dataDirectory.toAbsolutePath().normalize(), catalog),
+            required(config, "messages.setup-manager-url"))
+        : new SetupPublisherSettings.MessageSettings(
+            required(config, "messages.setup-required"),
+            required(config, "messages.setup-outdated"),
+            required(config, "messages.service-unavailable"));
+  }
+
+  /** False only when the mode is off or advisory. An invalid mode may have meant enforce. */
+  public static boolean mayEnforce(ConfigurationSection config) {
+    try {
+      return gateMode(required(config, "gate.mode")) == GateMode.ENFORCE;
+    } catch (IllegalArgumentException invalid) {
+      return true;
+    }
   }
 
   private static Path ownedPath(Path root, String configuredPath) {

@@ -2,9 +2,11 @@ package com.lutzseverino.minecraftsetup.bootstrap;
 
 import com.lutzseverino.minecraftsetup.application.AttestationService;
 import com.lutzseverino.minecraftsetup.application.ChallengeIssuer;
+import com.lutzseverino.minecraftsetup.application.LoginGateDecision;
 import com.lutzseverino.minecraftsetup.application.LoginGateService;
 import com.lutzseverino.minecraftsetup.application.ManifestPublicationService;
 import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings;
+import com.lutzseverino.minecraftsetup.domain.GateOutcome;
 import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.SetupCompliancePolicy;
 import com.lutzseverino.minecraftsetup.infrastructure.http.LoopbackSetupHttpServer;
@@ -21,8 +23,13 @@ import com.lutzseverino.minecraftsetup.platform.bukkit.AuthMeLoginListener;
 import com.lutzseverino.minecraftsetup.platform.bukkit.BukkitSettingsReader;
 import com.lutzseverino.minecraftsetup.platform.bukkit.LoginMessageRenderer;
 import com.lutzseverino.minecraftsetup.platform.bukkit.SetupLoginListener;
+import com.lutzseverino.minecraftsetup.platform.bukkit.StartupRefusal;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Locale;
+import java.util.Optional;
+import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -54,12 +61,7 @@ final class PluginRuntime implements AutoCloseable {
     var manager = plugin.getServer().getPluginManager();
     settings.gate().validate(plugin.getServer().getOnlineMode(), settings.http());
     var authMe = settings.gate().authMe() ? new AuthMeAdapter(manager) : null;
-    var messages =
-        settings.messages() instanceof SetupPublisherSettings.CatalogSettings catalog
-            ? LoginMessageRenderer.catalog(
-                MessageCatalogReader.read(catalog.path(), catalog.setupManagerUrl()))
-            : LoginMessageRenderer.miniMessage(
-                (SetupPublisherSettings.MessageSettings) settings.messages());
+    var messages = renderer(settings.messages());
     Clock clock = Clock.systemUTC();
     ManifestPublicationService publication =
         new ManifestPublicationService(
@@ -114,7 +116,7 @@ final class PluginRuntime implements AutoCloseable {
         if (oldServer != null && !reuse) oldServer.deactivate();
         if (server != null) server.activate(attestations, http.trustForwardedFor(), clock);
       }
-    } catch (Exception failure) {
+    } catch (Exception | LinkageError failure) {
       if (listener != null) HandlerList.unregisterAll(listener);
       if (server != null && !reuse) server.close();
       throw failure;
@@ -128,14 +130,47 @@ final class PluginRuntime implements AutoCloseable {
     return new PluginRuntime(settings, manifests, publication, listener, server);
   }
 
-  PluginRuntime reload(Plugin plugin) throws Exception {
-    // Bukkit's reloadConfig logs malformed YAML and silently uses the bundled defaults.
-    var directory = plugin.getDataFolder().toPath();
+  private static LoginMessageRenderer renderer(SetupPublisherSettings.Messages messages)
+      throws IOException {
+    return messages instanceof SetupPublisherSettings.CatalogSettings catalog
+        ? LoginMessageRenderer.catalog(
+            MessageCatalogReader.read(catalog.path(), catalog.setupManagerUrl()))
+        : LoginMessageRenderer.miniMessage((SetupPublisherSettings.MessageSettings) messages);
+  }
+
+  /**
+   * After a failed start, keeps players out unless the gate is off or advisory. The configuration
+   * is null when it could not be read, so its mode is unknown.
+   */
+  static boolean refuseEveryone(Plugin plugin, YamlConfiguration config) {
+    if (config != null && !BukkitSettingsReader.mayEnforce(config)) return false;
+    Component message = Component.text("The setup check is temporarily unavailable.");
+    if (config != null) {
+      try {
+        var messages = BukkitSettingsReader.messages(config, plugin.getDataFolder().toPath());
+        var denied = LoginGateDecision.denied(GateOutcome.DENY_FAILURE, Optional.empty());
+        message = renderer(messages).render(denied, Locale.ROOT);
+      } catch (Exception | LinkageError unusable) {
+        // The refusal matters more than its configured text.
+      }
+    }
+    plugin.getServer().getPluginManager().registerEvents(new StartupRefusal(message), plugin);
+    plugin.getLogger().severe("Nobody can join until you fix this and restart the server.");
+    return true;
+  }
+
+  static YamlConfiguration loadConfig(Plugin plugin) throws Exception {
+    // Bukkit's own loading logs malformed YAML and silently uses the bundled defaults.
     var config = new YamlConfiguration();
-    config.load(directory.resolve("config.yml").toFile());
+    config.load(plugin.getDataFolder().toPath().resolve("config.yml").toFile());
     var defaults = plugin.getConfig().getDefaults();
     if (defaults != null) config.setDefaults(defaults);
-    return start(plugin, BukkitSettingsReader.read(config, directory), this);
+    return config;
+  }
+
+  PluginRuntime reload(Plugin plugin) throws Exception {
+    var directory = plugin.getDataFolder().toPath();
+    return start(plugin, BukkitSettingsReader.read(loadConfig(plugin), directory), this);
   }
 
   SetupPublisherSettings settings() {

@@ -40,6 +40,18 @@ class BukkitSettingsReaderTest {
   }
 
   @Test
+  void onlyOffAndAdvisoryNeverEnforce() {
+    for (Object mode : List.of("off", false, "advisory")) {
+      config.set("gate.mode", mode);
+      assertFalse(BukkitSettingsReader.mayEnforce(config));
+    }
+    for (Object mode : List.of("enforce", "Enforce", "enforced", "")) {
+      config.set("gate.mode", mode);
+      assertTrue(BukkitSettingsReader.mayEnforce(config));
+    }
+  }
+
+  @Test
   void indexedSourcesIgnoreLegacyPathAndKeepOrder(@TempDir Path root) throws Exception {
     config.set("profiles.sources", List.of("visual.json", "baseline.json"));
     config.set("profiles.public-url", "https://example.org");

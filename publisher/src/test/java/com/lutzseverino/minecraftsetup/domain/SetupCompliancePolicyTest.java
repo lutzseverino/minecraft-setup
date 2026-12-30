@@ -26,15 +26,20 @@ class SetupCompliancePolicyTest {
   }
 
   @Test
-  void operationalFailureDefaultsCanKeepServerAvailable() {
-    SetupCompliancePolicy failOpen =
-        new SetupCompliancePolicy(GateMode.ENFORCE, FailurePolicy.ALLOW);
-    SetupCompliancePolicy failClosed =
-        new SetupCompliancePolicy(GateMode.ENFORCE, FailurePolicy.DENY);
-
-    assertEquals(GateOutcome.ALLOW_FAILURE, failOpen.decideUnavailable(false));
-    assertEquals(GateOutcome.DENY_FAILURE, failClosed.decideUnavailable(false));
-    assertEquals(GateOutcome.ALLOW_BYPASS, failClosed.decideUnavailable(true));
+  void unavailableStateIsRefusedWhileEnforcingWhateverTheFailurePolicy() {
+    for (var failurePolicy : FailurePolicy.values()) {
+      var enforce = new SetupCompliancePolicy(GateMode.ENFORCE, failurePolicy);
+      assertEquals(GateOutcome.DENY_FAILURE, enforce.decideUnavailable(false));
+      assertEquals(GateOutcome.ALLOW_BYPASS, enforce.decideUnavailable(true));
+      var off = new SetupCompliancePolicy(GateMode.OFF, failurePolicy);
+      assertEquals(GateOutcome.ALLOW_OFF, off.decideUnavailable(false));
+    }
+    assertEquals(
+        GateOutcome.ALLOW_FAILURE,
+        new SetupCompliancePolicy(GateMode.ADVISORY, FailurePolicy.ALLOW).decideUnavailable(false));
+    assertEquals(
+        GateOutcome.DENY_FAILURE,
+        new SetupCompliancePolicy(GateMode.ADVISORY, FailurePolicy.DENY).decideUnavailable(false));
   }
 
   @Test

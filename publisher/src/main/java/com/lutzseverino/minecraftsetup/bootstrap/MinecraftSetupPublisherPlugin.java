@@ -9,6 +9,7 @@ import com.lutzseverino.minecraftsetup.platform.bukkit.SetupPublisherHost;
 import java.io.File;
 import java.util.Objects;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements SetupPublisherHost {
@@ -17,24 +18,25 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
 
   @Override
   public void onEnable() {
-    saveDefaultConfig();
+    YamlConfiguration config = null;
     try {
+      saveDefaultConfig();
+      config = PluginRuntime.loadConfig(this);
       codeFilter = ChallengeCodeFilter.install();
-      SetupPublisherSettings settings = readSettings();
+      PluginCommand command =
+          Objects.requireNonNull(
+              getCommand("setuppublisher"), "setuppublisher command is missing from plugin.yml");
+      SetupPublisherCommand executor = new SetupPublisherCommand(this);
+      command.setExecutor(executor);
+      command.setTabCompleter(executor);
+      SetupPublisherSettings settings = BukkitSettingsReader.read(config, getDataFolder().toPath());
       if (settings.profileSources().isEmpty()) saveBundledManifestIfMissing();
       runtime = PluginRuntime.start(this, settings, null);
-    } catch (Exception exception) {
-      getLogger().severe("Could not start Minecraft Setup Publisher: " + exception.getMessage());
-      getServer().getPluginManager().disablePlugin(this);
-      return;
+    } catch (Throwable failure) {
+      getLogger().severe("Could not start Minecraft Setup Publisher: " + failure.getMessage());
+      if (!PluginRuntime.refuseEveryone(this, config))
+        getServer().getPluginManager().disablePlugin(this);
     }
-
-    PluginCommand command =
-        Objects.requireNonNull(
-            getCommand("setuppublisher"), "setuppublisher command is missing from plugin.yml");
-    SetupPublisherCommand executor = new SetupPublisherCommand(this);
-    command.setExecutor(executor);
-    command.setTabCompleter(executor);
   }
 
   @Override
@@ -88,10 +90,6 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
 
   public synchronized void reloadRuntime() throws Exception {
     runtime = runtime().reload(this);
-  }
-
-  private SetupPublisherSettings readSettings() {
-    return BukkitSettingsReader.read(getConfig(), getDataFolder().toPath());
   }
 
   private void saveBundledManifestIfMissing() {
