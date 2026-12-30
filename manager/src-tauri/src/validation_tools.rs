@@ -13,7 +13,7 @@ const VALIDATION_GUARD: &str = "MSM_SKLAUNCHER_VALIDATION";
 const SANDBOX_MARKER: &str = ".minecraft-setup-manager-sklauncher-sandbox";
 const ROOT_SENTINEL: &str = "minecraftSetupManagerValidation";
 const PROFILE_SENTINEL: &str = "minecraftSetupManagerValidation";
-const MINECRAFT_VERSION: &str = "1.21.6";
+const MINECRAFT_VERSION: &str = "26.3";
 
 pub fn run_sklauncher_contract_probe() -> Result<(), String> {
     require_validation_sandbox()?;
@@ -50,7 +50,7 @@ fn write_phase(plan: &InstallPlan, minecraft_dir: &Path, game_dir: &Path) -> Res
     );
     write_json(&profiles_path, &root)?;
 
-    prepare_version_fixture(minecraft_dir)?;
+    prepare_version_fixture(minecraft_dir, plan)?;
     fs::create_dir_all(game_dir).map_err(|error| {
         format!(
             "Could not create validation game directory at {}: {error}",
@@ -162,8 +162,9 @@ fn require_validation_sandbox() -> Result<(), String> {
     Ok(())
 }
 
-fn prepare_version_fixture(minecraft_dir: &Path) -> Result<(), String> {
-    let version_path = paths::minecraft_version_file(MINECRAFT_VERSION)?;
+fn prepare_version_fixture(minecraft_dir: &Path, plan: &InstallPlan) -> Result<(), String> {
+    let version_id = crate::minecraft::version::installed_version_id(plan);
+    let version_path = paths::minecraft_version_file(&version_id)?;
     let parent = version_path
         .parent()
         .ok_or_else(|| "Validation version path has no parent directory.".to_string())?;
@@ -176,7 +177,7 @@ fn prepare_version_fixture(minecraft_dir: &Path) -> Result<(), String> {
     write_json(
         &version_path,
         &json!({
-            "id": MINECRAFT_VERSION,
+            "id": version_id,
             "type": "release",
             "mainClass": "net.minecraft.client.main.Main",
             "minecraftSetupManagerValidation": true,
@@ -255,8 +256,8 @@ fn validation_plan() -> InstallPlan {
     InstallPlan {
         server_id: "sklauncher-contract-validation".to_string(),
         minecraft_version: MINECRAFT_VERSION.to_string(),
-        loader_kind: ManifestLoaderKind::None,
-        loader_version: None,
+        loader_kind: ManifestLoaderKind::Fabric,
+        loader_version: Some("0.20.1".into()),
         game_directory_name: "SKlauncher Contract Validation".to_string(),
         server_name: "SKlauncher Contract Validation".to_string(),
         server_address: "validation.invalid".to_string(),

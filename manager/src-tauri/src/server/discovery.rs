@@ -2,7 +2,7 @@ use reqwest::Url;
 
 use super::address::parse_server_address;
 
-const MANIFEST_PATH: &str = "/.well-known/minecraft-setup-manager/manifest.json";
+pub(crate) const MANIFEST_PATH: &str = "/.well-known/minecraft-setup-manager/manifest.json";
 
 pub fn manifest_url_for_address(input: &str) -> Result<(String, String), String> {
     let trimmed = input.trim();

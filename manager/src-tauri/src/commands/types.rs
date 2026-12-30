@@ -56,10 +56,9 @@ pub struct ResolveServerManifestRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RedeemSetupAttestationRequest {
-    pub server_id: String,
-    pub manifest_fingerprint: String,
-    pub launcher: LauncherKind,
-    pub profile: String,
+    #[serde(flatten)]
+    pub install: InstallPlanRequest,
+    pub game_dir: Option<std::path::PathBuf>,
     pub challenge: String,
 }
 
@@ -89,8 +88,7 @@ pub struct SavedServerEntry {
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedServerManifest {
     pub server: SavedServerEntry,
-    pub manifest: crate::manifest::schema::SetupManifest,
-    pub manifest_fingerprint: String,
+    pub documents: Vec<crate::manifest::fetch::CheckedManifest>,
     pub update_status: ServerUpdateStatus,
 }
 

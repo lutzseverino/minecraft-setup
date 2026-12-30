@@ -17,22 +17,24 @@ import { profileIcon } from "@/config/setup-options";
 import type {
   ManifestPerformanceProfile,
   PerformanceProfileId,
-  ResolvedServerManifest,
+  SetupManifest,
 } from "@/lib/types";
 
 type ProfileScreenProps = Readonly<{
   error: string | null;
   isBuilding: boolean;
+  manual: boolean;
   onContinue: () => void;
   onProfileChange: (profile: PerformanceProfileId) => void;
   profile: PerformanceProfileId;
   profiles: ManifestPerformanceProfile[];
-  server: ResolvedServerManifest | null;
+  server: SetupManifest | undefined;
 }>;
 
 export function ProfileScreen({
   error,
   isBuilding,
+  manual,
   onContinue,
   onProfileChange,
   profile,
@@ -40,13 +42,17 @@ export function ProfileScreen({
   server,
 }: ProfileScreenProps) {
   const { t } = useTranslation();
-  const serverName = server?.manifest.displayName ?? t("server.unknownName");
+  const serverName = server?.displayName ?? t("server.unknownName");
 
   return (
     <ScreenShell
       actions={
         <AppButton disabled={!profile || isBuilding} onClick={onContinue}>
-          {isBuilding ? t("profile.building") : t("profile.continue")}
+          {isBuilding
+            ? t("profile.building")
+            : manual
+              ? t("common.continue")
+              : t("profile.continue")}
         </AppButton>
       }
       eyebrow={t("profile.eyebrow")}
@@ -64,7 +70,7 @@ export function ProfileScreen({
         <AppToggleGroup
           className="grid w-full auto-rows-fr items-stretch gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
           onValueChange={(value) => {
-            if (value) {
+            if (value && !isBuilding) {
               onProfileChange(value);
             }
           }}
@@ -110,11 +116,11 @@ export function ProfileScreen({
           <AppCardContent className="grid gap-1 text-sm">
             <div className="font-medium">{serverName}</div>
             <div className="text-muted-foreground">
-              {server?.manifest.server.address}
+              {server?.server.address}
             </div>
             <div className="font-mono text-xs text-muted-foreground">
               {t("profile.manifestVersion", {
-                version: server?.manifest.manifestVersion ?? "",
+                version: server?.manifestVersion ?? "",
               })}
             </div>
           </AppCardContent>

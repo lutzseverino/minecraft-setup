@@ -10,7 +10,7 @@
 6. Vanilla and pinned Fabric support for the official Minecraft Launcher.
 7. Hash-verified direct files and pinned Modrinth file resolution.
 8. NBT-preserving `servers.dat` updates and post-apply conformance checks.
-9. English and Spanish UI selected from the browser language.
+9. English, Spanish and Catalan UI with English fallback.
 10. Server-namespaced game folders and unowned-file replacement protection.
 11. Native macOS, Windows, and Linux CI build coverage.
 12. Independently versioned protocol v1 with shared schema, semantics,
@@ -21,13 +21,14 @@
     the standard Minecraft workspace.
 15. Published [the first updater-enabled release](application-updates.md#bootstrap-state)
     with the selected public key, signed artifacts and consent before installation.
+16. Protocol 1.2.0 approved profile discovery, selection and switching within one saved server.
+17. Read-only manual file checks with the same setup-code exchange as automated setup.
 
 ## Known Gaps
 
 1. Add explicit workspace selection for relocated SKlauncher 3.2 installations
    and evaluate SKlauncher 4.0 after its instance contract stabilizes.
-2. Decide whether manual mode should export instructions or support another
-   interoperable profile format before enabling it.
+2. Complete the native launcher runs described below.
 3. Prove the generic Paper publisher and setup-code exchange in an end-to-end
    Paper integration test.
 4. Add trust-on-first-use pinning or signed manifests for server configuration
@@ -42,6 +43,5 @@
 ## Launcher Evidence
 
 The six [launcher combinations](launcher-validation.md) pair Windows, macOS
-and Linux with the official Minecraft Launcher and SKlauncher. For the current
-target, Linux with SKlauncher has partial evidence and the other five are
-unprobed. SKlauncher 4.0 is unsupported.
+and Linux with the official Minecraft Launcher and SKlauncher. For Minecraft 26.3 with Fabric 0.20.1, automated adapter tests cover both
+launchers. All six native runs are pending. SKlauncher 4.0 is unsupported.

@@ -25,7 +25,7 @@ pub fn validate_manifest(manifest: &SetupManifest, source_url: &str) -> Result<(
     }
 
     validate_id(&manifest.id, "setup ID")?;
-    validate_text(&manifest.manifest_version, "setup version", MAX_ID_LENGTH)?;
+    validate_id(&manifest.manifest_version, "setup version")?;
     validate_text(&manifest.display_name, "server name", MAX_LABEL_LENGTH)?;
     validate_text(&manifest.server.name, "server name", MAX_LABEL_LENGTH)?;
     validate_server_address(&manifest.server.address, "server address")?;
@@ -236,7 +236,7 @@ fn validate_resource_source(
     Ok(())
 }
 
-fn validate_direct_url(url: &str, source_is_loopback: bool) -> Result<(), String> {
+pub(super) fn validate_direct_url(url: &str, source_is_loopback: bool) -> Result<(), String> {
     let invalid = "A direct resource URL is not valid.";
     let Some((scheme @ ("http" | "https"), rest)) = url.split_once("://") else {
         return Err(invalid.to_string());
@@ -342,7 +342,12 @@ fn normalized_domain(host: &str) -> Option<String> {
     Some(domain)
 }
 
-fn validate_hash(hash: &str, length: usize, kind: &str, resource_id: &str) -> Result<(), String> {
+pub(super) fn validate_hash(
+    hash: &str,
+    length: usize,
+    kind: &str,
+    resource_id: &str,
+) -> Result<(), String> {
     if hash.len() == length
         && hash
             .bytes()
@@ -356,7 +361,7 @@ fn validate_hash(hash: &str, length: usize, kind: &str, resource_id: &str) -> Re
     }
 }
 
-fn validate_id(value: &str, label: &str) -> Result<(), String> {
+pub(super) fn validate_id(value: &str, label: &str) -> Result<(), String> {
     validate_text(value, label, MAX_ID_LENGTH)?;
     if value
         .bytes()

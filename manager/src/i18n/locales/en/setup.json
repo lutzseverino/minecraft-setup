@@ -51,7 +51,7 @@
     "ariaLabel": "Setup progress",
     "server": "Server",
     "launcher": "Launcher",
-    "profile": "Speed",
+    "profile": "Profile",
     "install": "Steps",
     "validate": "Check",
     "done": "Done"
@@ -67,7 +67,7 @@
     },
     "manual": {
       "label": "Manual setup",
-      "detail": "Use this if your launcher is different."
+      "detail": "Check files in a game folder without making changes."
     }
   },
   "profiles": {
@@ -119,7 +119,7 @@
   "launcher": {
     "eyebrow": "Launcher",
     "title": "Choose your launcher.",
-    "lead": "Pick the app you use to open Minecraft. This version works with the normal Minecraft Launcher.",
+    "lead": "Choose your launcher or check an existing installation.",
     "scanAgain": "Scan again",
     "errorLabel": "Could not check launchers",
     "cardTitle": "Launchers",
@@ -133,9 +133,9 @@
     }
   },
   "profile": {
-    "eyebrow": "Speed",
-    "title": "Choose how Minecraft should run.",
-    "lead": "Pick the option that matches your computer. The setup file saves the right mod list either way.",
+    "eyebrow": "Profile",
+    "title": "Choose a profile.",
+    "lead": "Choose a setup approved by {{server}}.",
     "continue": "Show steps",
     "building": "Preparing steps",
     "errorLabel": "Could not prepare the steps",
@@ -261,8 +261,9 @@
       },
       "setup_attestation": {
         "label": "Server check-in",
-        "detail": "The server knows this setup is ready.",
-        "failed": "The local setup is ready, but the server did not accept the code: {{message}}"
+        "detail": "Setup checked. You can join {{server}} now.",
+        "failed": "The local setup is ready, but the server did not accept the code: {{message}}",
+        "expired": "This setup code has expired. Reconnect to the server to get a new one."
       }
     }
   },
@@ -278,5 +279,17 @@
     },
     "reportTitle": "Report",
     "reportFailed": "Could not export the report: {{message}}"
+  },
+  "manual": {
+    "title": "Check a manual installation",
+    "mismatch": "Missing or different: {{resource}}.",
+    "lead": "Check the selected profile’s files without changing anything. Minecraft and loader versions are shown for reference only.",
+    "versions": "Required versions:",
+    "folder": "Game folder",
+    "browse": "Browse",
+    "dialogError": "Could not open the folder picker. Enter the path instead.",
+    "match": "All files match the selected profile.",
+    "unmanaged": "Unmanaged files (ignored)",
+    "checkOnly": "Check only"
   }
 }

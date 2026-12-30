@@ -6,6 +6,7 @@ export type WizardStepId =
   | "server"
   | "launcher"
   | "profile"
+  | "manual"
   | "install"
   | "validate"
   | "done";
@@ -125,6 +126,7 @@ export type ResolveServerManifestRequest = Readonly<{
 export type RedeemSetupAttestationRequest = InstallPlanRequest &
   Readonly<{
     challenge: string;
+    gameDir?: string;
   }>;
 
 export type SetupAttestationReceipt = Readonly<{
@@ -133,8 +135,7 @@ export type SetupAttestationReceipt = Readonly<{
 
 export type ResolvedServerManifest = Readonly<{
   server: SavedServerEntry;
-  manifest: SetupManifest;
-  manifestFingerprint: string;
+  documents: Array<{ manifest: SetupManifest; manifestFingerprint: string }>;
   updateStatus: ServerUpdateStatus;
 }>;
 
@@ -236,4 +237,9 @@ export type AppUpdateDownloadProgress = Readonly<{
   downloadedBytes: number;
   totalBytes: number | null;
   percent: number | null;
+}>;
+
+export type ManualCheck = Readonly<{
+  mismatched: string[];
+  unmanaged: string[];
 }>;

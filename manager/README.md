@@ -3,7 +3,7 @@
 
 Minecraft Setup Manager is a server-agnostic desktop app for players. Enter a
 Minecraft server address, review what that server needs, and let the app prepare
-an isolated local setup. Open it again later to check for server-requested
+an isolated local setup or check an existing game folder. Open it again later to check for server-requested
 updates.
 
 > [!IMPORTANT]
@@ -19,19 +19,20 @@ loader, resources, launcher profile, and multiplayer entry. It never accepts
 scripts or shell commands from a server.
 
 1. Add a server by its Minecraft address.
-2. Review the requested setup and choose a supported launcher and profile.
-3. Apply the plan and validate the resulting files.
+2. Choose a launcher or **Manual setup**, then an approved profile.
+3. Review and apply the plan, or browse to a game folder or type its path for
+   a read-only manual check.
 4. Optionally send a setup code back to the server after validation passes.
 5. Reopen the app later to review and apply updates.
 
-Each saved server receives its own managed game directory. The app remembers the
+Each automated setup uses a separate managed game directory. The app remembers the
 exact manifest the player approved and will not silently apply a newer one.
 
 ## Download
 
 Development installers for Apple Silicon and Intel macOS, Windows, and Linux are
 available on the [GitHub Releases page](https://github.com/lutzseverino/minecraft-setup-manager/releases).
-The normal Minecraft Launcher must already be installed.
+See [supported launchers and manual checks](docs/usage/reference/supported-capabilities.md).
 
 [Verify the download](docs/usage/reference/application-updates.md#release-contract)
 before installing. Do not bypass a security warning for a file obtained outside
@@ -45,10 +46,11 @@ manually.
 
 ## Server Contract
 
-For `play.example.com`, the app discovers:
+For `play.example.com`, the app requests the approved profile index first.
+Only HTTP 404 leads to a request for `manifest.json` in the same directory.
 
 ```text
-https://play.example.com/.well-known/minecraft-setup-manager/manifest.json
+https://play.example.com/.well-known/minecraft-setup-manager/profiles.json
 ```
 
 The language-neutral schema, semantics, fingerprints, publication rules, and

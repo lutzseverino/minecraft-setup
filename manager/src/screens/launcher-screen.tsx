@@ -56,7 +56,7 @@ function detectionMeta(
   if (detection.kind === "manual") {
     return {
       Icon: InfoIcon,
-      text: t("launcher.status.notSupported"),
+      text: t("manual.checkOnly"),
       className: "text-muted-foreground",
     };
   }
