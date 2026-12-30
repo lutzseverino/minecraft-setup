@@ -17,6 +17,10 @@ Keep `admission/` beside `publisher/` and release it independently using
 `admission-v…` tags. Admission listens at `LOWEST` and the setup gate at
 `HIGHEST`. Neither plugin requires the other.
 
+The behaviour follows the first deployment's
+[invitations contract](https://github.com/lutzseverino/homelab/blob/8bf54e7674908c7b8069482fbcbed32ec9b3b6c0/game/contracts/invitations.json),
+which changes there first.
+
 ## Consequences
 
 Changes affecting event order can be reviewed together. Each plugin keeps its
