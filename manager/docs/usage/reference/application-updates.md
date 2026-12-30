@@ -5,31 +5,63 @@ installer targets, runtime lifecycle, and trust guarantees.
 
 ## Release Contract
 
-Versioned installers and updater signatures belong to the tagged GitHub release.
-The current channel pointer is a Tauri static manifest at:
+Server setup instructions can cite the repository, release tag, application
+version, installer filename, GitHub SHA-256 digest and update channel. Take the
+actual values and digests for each release from
+[native acceptance](https://github.com/lutzseverino/homelab/issues/351).
+This adds no new metadata format.
 
-```text
-https://raw.githubusercontent.com/lutzseverino/minecraft-setup/update-channel/latest.json
-```
+As of 2026-12-30, the only manager releases are `v0.1.3` (version `0.1.3`) and
+`v0.1.4` (version `0.1.4`). Both are prereleases in
+[lutzseverino/minecraft-setup-manager](https://github.com/lutzseverino/minecraft-setup-manager/releases).
+Future releases use
+`manager-v<version>` in
+[lutzseverino/minecraft-setup](https://github.com/lutzseverino/minecraft-setup/releases).
 
-The release workflow promotes that pointer only after the draft release contains
-and validates all supported artifacts. The manifest must use the application
-version without the tag's leading `v`, nonempty inline signatures, and HTTPS
-GitHub release-asset URLs.
+Installer names follow `Minecraft.Setup.Manager_<version>_<suffix>`.
 
-Required installer-aware platform keys are:
+| Platform | Manifest key | Suffix | Installer for `v0.1.4` |
+| --- | --- | --- | --- |
+| macOS Apple Silicon | `darwin-aarch64-app` | `aarch64.dmg` | `Minecraft.Setup.Manager_0.1.4_aarch64.dmg` |
+| macOS Intel | `darwin-x86_64-app` | `x64.dmg` | `Minecraft.Setup.Manager_0.1.4_x64.dmg` |
+| Windows NSIS | `windows-x86_64-nsis` | `x64-setup.exe` | `Minecraft.Setup.Manager_0.1.4_x64-setup.exe` |
+| Linux AppImage | `linux-x86_64-appimage` | `amd64.AppImage` | `Minecraft.Setup.Manager_0.1.4_amd64.AppImage` |
+| Linux Debian | `linux-x86_64-deb` | `amd64.deb` | `Minecraft.Setup.Manager_0.1.4_amd64.deb` |
 
-| Manifest key | Installed package |
-| --- | --- |
-| `darwin-aarch64-app` | macOS Apple Silicon app bundle |
-| `darwin-x86_64-app` | macOS Intel app bundle |
-| `linux-x86_64-appimage` | Linux AppImage |
-| `linux-x86_64-deb` | Linux Debian package |
-| `windows-x86_64-nsis` | Windows NSIS installer |
+For `v0.1.4`, detached `.sig` files accompany the EXE, AppImage, DEB and both
+macOS updater archives, `Minecraft.Setup.Manager_0.1.4_aarch64.app.tar.gz` and
+`Minecraft.Setup.Manager_0.1.4_x64.app.tar.gz`. The DMGs have no `.sig` files.
 
-Tauri Action may also emit generic fallback keys. The installer-aware entries
-are required because updating an AppImage is not the same operation as updating
-a system-installed DEB.
+Before installing, compare the SHA-256 digest GitHub shows for that exact
+release asset with the output of `sha256sum FILE` (Linux), `shasum -a 256 FILE`
+(macOS) or `Get-FileHash FILE -Algorithm SHA256` (PowerShell). Stop if they differ.
+
+The workflow promotes the Tauri `latest.json` release asset to the channel
+after validating the draft and publishing the release. The manifest requires
+the numeric application version, HTTPS release-asset URLs and inline signatures
+for all five installer-aware keys above. Generic fallback keys are optional.
+
+## Bootstrap State
+
+`v0.1.3` has no embedded updater key, `.sig` files or `latest.json`. It cannot
+update itself. `v0.1.4` is the first updater-enabled release and reads
+[the old channel](https://raw.githubusercontent.com/lutzseverino/minecraft-setup-manager/update-channel/latest.json).
+There is [no bridge](../../../../docs/development/component-releases.md#artifact-and-update-boundaries).
+`v0.1.4` cannot discover a release published only on the new channel. Install
+it manually unless the owner separately publishes it to the old channel.
+
+- **Source prepared.** The current release configuration points to
+  [the new channel](https://raw.githubusercontent.com/lutzseverino/minecraft-setup/update-channel/latest.json).
+  This repository has no manager release yet and the channel returns HTTP 404.
+- **Published integrity verified.** The old channel serves the exact `v0.1.4`
+  `latest.json` asset with version `0.1.4` and the same five signatures. All five
+  verify against the public key in
+  [tauri.release.conf.json](../../../src-tauri/tauri.release.conf.json).
+  Changing one byte fails verification.
+- **Private key.** Who holds it and whether it can be recovered remain unproven.
+- **Native updating.** A real release-to-release update remains unproven.
+  Start with an updater-enabled release that reads the channel under test.
+  Passing Linux CI proves neither a real update nor Windows or macOS operation.
 
 ## Configuration Boundaries
 
@@ -82,7 +114,7 @@ modify one of those artifacts or introduce new bytes without a valid updater
 signature. Tauri's normal version comparison protects the honest publication
 path; it does not make unsigned manifest metadata authentic.
 
-Updater signing is not recognized publisher signing:
+Operating-system trust is separate from updater signing.
 
 - macOS builds are currently ad-hoc signed, not Developer ID signed or notarized.
 - Windows builds are currently not Authenticode signed and may trigger
@@ -97,10 +129,3 @@ verified by the updater key.
 See Tauri's separate [macOS signing](https://v2.tauri.app/distribute/sign/macos/)
 and [Windows signing](https://v2.tauri.app/distribute/sign/windows/) guidance for
 the remaining publisher-trust work.
-
-## Bootstrap State
-
-`v0.1.3` has no embedded updater public key and no published `.sig` files. It
-cannot discover or authenticate a candidate update. Existing users must install
-the first updater-enabled release manually from this repository. That release is
-the baseline for the first real forward-update exercise.

@@ -8,6 +8,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::commands::{LauncherKind, SavedServerEntry};
+use crate::manifest::fetch::{Approval, CheckedManifest};
 use crate::manifest::schema::{
     ManifestResourceHashes, ManifestResourceSource, ManifestResourceTarget, SetupManifest,
 };
@@ -38,6 +39,8 @@ struct SavedServerRecord {
     last_installed_at: Option<String>,
     #[serde(default)]
     checked_manifest_fingerprint: Option<String>,
+    #[serde(default)]
+    approvals: Vec<Approval>,
     selected_launcher: LauncherKind,
     selected_profile: String,
     game_dir: Option<PathBuf>,
@@ -103,6 +106,7 @@ pub fn saved_server_entry(server_id: &str) -> Result<SavedServerEntry, String> {
 
 pub fn installed_server_snapshot(
     server_id: &str,
+    game_dir: &std::path::Path,
 ) -> Result<Option<InstalledServerSnapshot>, String> {
     let _guard = lock_state()?;
     let state = read_state()?;
@@ -111,10 +115,11 @@ pub fn installed_server_snapshot(
         .servers
         .into_iter()
         .find(|server| server.id == server_id)
+        .filter(|server| server.game_dir.as_deref() == Some(game_dir))
         .and_then(|server| server.installed.map(Into::into)))
 }
 
-pub fn saved_manifest_snapshot(server_id: &str) -> Result<SetupManifest, String> {
+pub fn saved_manifest_snapshot(server_id: &str, profile: &str) -> Result<CheckedManifest, String> {
     let _guard = lock_state()?;
     let state = read_state()?;
     let record = state
@@ -122,30 +127,44 @@ pub fn saved_manifest_snapshot(server_id: &str) -> Result<SetupManifest, String>
         .into_iter()
         .find(|server| server.id == server_id)
         .ok_or_else(|| "Choose or add a server before starting setup.".to_string())?;
-    let expected_fingerprint = record.checked_manifest_fingerprint.ok_or_else(|| {
-        "Check this server again before reviewing or applying its setup.".to_string()
-    })?;
-    let path = manifest_cache_path(&record.id)?;
+    let (key, url, approval) = if record.approvals.is_empty() {
+        (record.id.clone(), &record.manifest_url, None)
+    } else {
+        let (slot, entry) = record
+            .approvals
+            .iter()
+            .enumerate()
+            .find(|(_, entry)| entry.profile_id == profile)
+            .ok_or("This profile is no longer approved. Check the server again.")?;
+        (
+            cache_slot(&record.id, slot),
+            &entry.manifest_url,
+            Some(entry),
+        )
+    };
+    let path = manifest_cache_path(&key)?;
     let contents = fs::read(&path).map_err(|error| {
         format!(
             "Could not read the saved setup file at {}: {error}. Check the server again.",
             path.display()
         )
     })?;
-    let manifest = crate::manifest::parse::parse_manifest(&contents, &record.manifest_url)
+    let document = CheckedManifest::parse(&contents, url)
         .map_err(|error| format!("The saved setup file is damaged: {error}"))?;
-    let actual_fingerprint = crate::manifest::fingerprint::manifest_fingerprint(&manifest)?;
+    let actual_fingerprint = &document.manifest_fingerprint;
 
-    if actual_fingerprint != expected_fingerprint
-        || server_key(&record.address, &manifest.id) != record.id
-    {
+    let approved = match approval {
+        Some(entry) => entry.matches(&document.manifest, actual_fingerprint),
+        None => record.checked_manifest_fingerprint.as_ref() == Some(actual_fingerprint),
+    };
+    if !approved || server_key(&record.address, &document.manifest.id) != record.id {
         return Err(
             "The saved setup file no longer matches this server. Check the server again."
                 .to_string(),
         );
     }
 
-    Ok(manifest)
+    Ok(document)
 }
 
 impl From<InstalledManifestRecord> for InstalledServerSnapshot {
@@ -169,6 +188,27 @@ impl From<InstalledResourceRecord> for InstalledResourceSnapshot {
     }
 }
 
+// Remember the choice before a folder is picked. The check itself has no
+// writes, and manual selection never changes installation or ownership data.
+pub fn remember_manual_profile(
+    server_id: &str,
+    profile: &str,
+    document: &CheckedManifest,
+) -> Result<(), String> {
+    let _guard = lock_state()?;
+    let mut state = read_state()?;
+    let record = state
+        .servers
+        .iter_mut()
+        .find(|r| r.id == server_id)
+        .ok_or("Check the server again.")?;
+    record.selected_profile = profile.into();
+    record.selected_launcher = LauncherKind::Manual;
+    record.manifest_url = document.url.clone();
+    record.display_name = document.manifest.display_name.clone();
+    write_state(&state)
+}
+
 pub fn record_installed_server(
     server_id: &str,
     selected_launcher: LauncherKind,
@@ -187,6 +227,13 @@ pub fn record_installed_server(
         .find(|server| server.id == server_id)
         .ok_or_else(|| "Choose or add a server before starting setup.".to_string())?;
 
+    if let Some(approval) = record
+        .approvals
+        .iter()
+        .find(|a| a.profile_id == selected_profile)
+    {
+        record.manifest_url = approval.manifest_url.clone();
+    }
     record.display_name = manifest.display_name.clone();
     record.last_installed_at = Some(now);
     record.selected_launcher = selected_launcher;
@@ -206,55 +253,67 @@ pub fn record_installed_server(
     Ok(entry)
 }
 
+fn cache_slot(id: &str, slot: usize) -> String {
+    format!("{id}\0{slot}")
+}
+
 pub fn upsert_checked_server(
     address: &str,
-    manifest_url: &str,
-    manifest: &SetupManifest,
-    fingerprint: &str,
+    documents: &[CheckedManifest],
 ) -> Result<SavedServerEntry, String> {
     let _guard = lock_state()?;
     let mut state = read_state()?;
-    let now = timestamp();
-    let id = server_key(address, &manifest.id);
-    let default_profile = default_profile_id(manifest)?.to_string();
-    write_manifest_cache(&id, manifest)?;
-
-    if let Some(record) = state.servers.iter_mut().find(|server| server.id == id) {
-        record.address = address.to_string();
-        record.manifest_url = manifest_url.to_string();
-        record.display_name = manifest.display_name.clone();
-        record.last_checked_at = now;
-        record.checked_manifest_fingerprint = Some(fingerprint.to_string());
-        if !manifest
-            .profiles
-            .iter()
-            .any(|profile| profile.id == record.selected_profile)
-        {
-            record.selected_profile = default_profile;
-        }
-        let entry = record.clone().into();
-        write_state(&state)?;
-        return Ok(entry);
+    let first = &documents[0];
+    let id = server_key(address, &first.manifest.id);
+    for (slot, document) in documents.iter().enumerate() {
+        let key = if document.approval.is_some() {
+            cache_slot(&id, slot)
+        } else {
+            id.clone()
+        };
+        write_manifest_cache(&key, &document.manifest)?;
     }
-
-    let record = SavedServerRecord {
-        id,
-        address: address.to_string(),
-        manifest_url: manifest_url.to_string(),
-        display_name: manifest.display_name.clone(),
-        created_at: now.clone(),
-        last_checked_at: now,
-        last_installed_at: None,
-        checked_manifest_fingerprint: Some(fingerprint.to_string()),
-        selected_launcher: LauncherKind::Official,
-        selected_profile: default_profile,
-        game_dir: None,
-        installed: None,
+    let now = timestamp();
+    let record = if let Some(record) = state.servers.iter_mut().find(|server| server.id == id) {
+        record
+    } else {
+        state.servers.push(SavedServerRecord {
+            id,
+            address: address.into(),
+            created_at: now.clone(),
+            last_installed_at: None,
+            selected_launcher: LauncherKind::Official,
+            selected_profile: String::new(),
+            game_dir: None,
+            installed: None,
+            approvals: vec![],
+            manifest_url: String::new(),
+            display_name: String::new(),
+            last_checked_at: String::new(),
+            checked_manifest_fingerprint: None,
+        });
+        state.servers.last_mut().unwrap()
     };
+    let selected = documents
+        .iter()
+        .find(|doc| doc.contains(&record.selected_profile));
+    if selected.is_none() {
+        record.selected_profile = default_profile_id(&first.manifest)?.into();
+    }
+    let document = selected.unwrap_or(first);
+    record.manifest_url = document.url.clone();
+    record.display_name = document.manifest.display_name.clone();
+    record.last_checked_at = now;
+    record.approvals = documents
+        .iter()
+        .filter_map(|doc| doc.approval.clone())
+        .collect();
+    record.checked_manifest_fingerprint = record
+        .approvals
+        .is_empty()
+        .then(|| document.manifest_fingerprint.clone());
     let entry = record.clone().into();
-    state.servers.push(record);
     write_state(&state)?;
-
     Ok(entry)
 }
 
@@ -378,5 +437,118 @@ impl From<InstalledResourceSnapshot> for InstalledResourceRecord {
             source: snapshot.source,
             hashes: snapshot.hashes,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        commands::{get_install_plan, start_install, InstallPlanRequest, SetupActionKind},
+        manifest::fetch::tests::{fixture, generation, HOST},
+    };
+
+    #[test]
+    fn legacy_state_and_cache_upgrade_to_one_switchable_server() {
+        crate::launcher::with_test_home("old-cache", |_| {
+            let id = server_key(HOST, "maresmemc");
+            let url = format!("https://{HOST}/.well-known/minecraft-setup-manager/manifest.json");
+            let bytes = fixture("shared-2026.11.1.json");
+            let old = crate::manifest::parse::parse_manifest(&bytes, &url).unwrap();
+            let fingerprint = crate::manifest::fingerprint::manifest_fingerprint(&old).unwrap();
+            let state = serde_json::json!({"schemaVersion":4,"servers":[{
+                "id":id,"address":HOST,"manifestUrl":url,"displayName":"Example",
+                "createdAt":"2026","lastCheckedAt":"2026","selectedLauncher":"official",
+                "selectedProfile":"visual","checkedManifestFingerprint":fingerprint,
+                "installed":{"manifestId":"maresmemc","manifestVersion":"1","manifestFingerprint":fingerprint,"layoutVersion":1}
+            }]});
+            atomic_file::write(
+                &state_path().unwrap(),
+                &serde_json::to_vec(&state).unwrap(),
+                "state",
+            )
+            .unwrap();
+            atomic_file::write(&manifest_cache_path(&id).unwrap(), &bytes, "manifest").unwrap();
+            assert_eq!(
+                saved_manifest_snapshot(&id, "visual")
+                    .unwrap()
+                    .manifest
+                    .profiles
+                    .len(),
+                2
+            );
+            let docs = generation("g3.json");
+            let server = upsert_checked_server(HOST, &docs).unwrap();
+            assert_eq!(server.selected_profile, "visual");
+            assert_eq!(list_saved_servers().unwrap().len(), 1);
+            let mut request = InstallPlanRequest {
+                server_id: id.clone(),
+                manifest_fingerprint: docs[1].manifest_fingerprint.clone(),
+                launcher: LauncherKind::Official,
+                profile: "visual".into(),
+            };
+            let visual = get_install_plan(request.clone()).unwrap();
+            assert_eq!(visual.resources.len(), 8);
+            let resources = docs[1]
+                .manifest
+                .resources
+                .iter()
+                .map(|r| InstalledResourceSnapshot {
+                    id: r.id.clone(),
+                    name: r.name.clone(),
+                    target: r.target.clone(),
+                    file_name: r.file_name.clone(),
+                    source: r.source.clone(),
+                    hashes: r.hashes.clone(),
+                })
+                .collect();
+            record_installed_server(
+                &id,
+                request.launcher,
+                "visual",
+                crate::minecraft::local_install::game_directory_path(
+                    &id,
+                    &visual.game_directory_name,
+                )
+                .unwrap(),
+                &docs[1].manifest,
+                &request.manifest_fingerprint,
+                resources,
+            )
+            .unwrap();
+            assert!(
+                installed_server_snapshot(&id, std::path::Path::new("other"))
+                    .unwrap()
+                    .is_none()
+            );
+            request.profile = "baseline".into();
+            assert!(get_install_plan(request.clone()).is_err());
+            request.manifest_fingerprint = docs[0].manifest_fingerprint.clone();
+            let baseline = get_install_plan(request.clone()).unwrap();
+            assert_eq!(baseline.resources.len(), 6);
+            assert_eq!(
+                baseline
+                    .actions
+                    .iter()
+                    .filter(|a| a.kind == SetupActionKind::RemoveResource)
+                    .count(),
+                2
+            );
+            assert!(start_install(request.clone()).is_err());
+            let saved = saved_server_entry(&id).unwrap();
+            assert_eq!(saved.selected_profile, "visual");
+            assert_eq!(
+                saved.installed_manifest_fingerprint.as_ref(),
+                Some(&docs[1].manifest_fingerprint)
+            );
+            request.launcher = LauncherKind::Manual;
+            crate::commands::select_manual_profile(request).unwrap();
+            let reopened = upsert_checked_server(HOST, &docs).unwrap();
+            assert_eq!(reopened.selected_profile, "baseline");
+            assert_eq!(
+                reopened.installed_manifest_fingerprint,
+                saved.installed_manifest_fingerprint
+            );
+        });
     }
 }

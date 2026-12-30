@@ -1,6 +1,9 @@
 manifest:
   source: manifest.json
   publish-on-start: false
+profiles:
+  public-url: ''
+  sources: []
 publication:
   output: public/manifest.json
 http:
@@ -9,12 +12,15 @@ http:
   port: 8765
   trust-forwarded-for: false
 gate:
+  authme: false
   mode: 'off'
   identity-forwarding-trusted: false
   failure-policy: allow
   challenge-ttl: 10m
   bypass-permission: minecraftsetup.bypass
 messages:
+  catalog: ''
+  setup-manager-url: ''
   setup-required: |-
     This server needs a quick setup before you can join.
     Open Minecraft Setup Manager, choose this server, and enter code {code}.

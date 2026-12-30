@@ -3,27 +3,25 @@ import { useTranslation } from "react-i18next";
 import { AppTooltipProvider } from "@/components/app/app-tooltip";
 import { AppUpdater } from "@/components/app/app-updater";
 import { Stepper, StepperStep } from "@/components/app/stepper";
-import { wizardSteps } from "@/config/setup-options";
+import { manualSteps, wizardSteps } from "@/config/setup-options";
 import { useAppUpdater } from "@/hooks/use-app-updater";
 import { useSetupWizard } from "@/hooks/use-setup-wizard";
 import "@/i18n";
-import type { WizardStepId } from "@/lib/types";
 import { DiagnosticsScreen } from "@/screens/diagnostics-screen";
 import { DoneScreen } from "@/screens/done-screen";
 import { InstallScreen } from "@/screens/install-screen";
 import { LauncherScreen } from "@/screens/launcher-screen";
+import { ManualScreen } from "@/screens/manual-screen";
 import { ProfileScreen } from "@/screens/profile-screen";
 import { ServerScreen } from "@/screens/server-screen";
-
-function stepIndex(step: WizardStepId) {
-  return wizardSteps.findIndex((item) => item.id === step);
-}
 
 export default function App() {
   const { t } = useTranslation();
   const wizard = useSetupWizard();
   const updater = useAppUpdater();
-  const currentStepIndex = stepIndex(wizard.step);
+  const manual = wizard.launcher === "manual";
+  const steps = manual ? manualSteps : wizardSteps;
+  const currentStepIndex = steps.findIndex((item) => item.id === wizard.step);
   const setupIsMutating = wizard.isInstalling || wizard.isValidating;
 
   return (
@@ -33,9 +31,13 @@ export default function App() {
           <AppUpdater controller={updater} updateBlocked={setupIsMutating} />
           <header className="border-b-2 border-b-[var(--bevel-line)] pb-6">
             <Stepper aria-label={t("steps.ariaLabel")}>
-              {wizardSteps.map((item, index) => (
+              {steps.map((item, index) => (
                 <StepperStep
-                  disabled={index > currentStepIndex}
+                  disabled={
+                    index > currentStepIndex ||
+                    setupIsMutating ||
+                    wizard.isBuildingPlan
+                  }
                   key={item.id}
                   label={t(item.labelKey)}
                   number={index + 1}
@@ -90,8 +92,24 @@ export default function App() {
               onContinue={wizard.buildPlan}
               onProfileChange={wizard.setProfile}
               profile={wizard.profile}
-              profiles={wizard.resolvedServer?.manifest.profiles ?? []}
-              server={wizard.resolvedServer}
+              profiles={
+                wizard.resolvedServer?.documents.flatMap(
+                  (doc) => doc.manifest.profiles,
+                ) ?? []
+              }
+              manual={manual}
+              server={wizard.manifest}
+            />
+          ) : null}
+          {wizard.step === "manual" && wizard.manifest ? (
+            <ManualScreen
+              manifest={wizard.manifest}
+              busy={wizard.isValidating || updater.isUpdating}
+              error={wizard.planError}
+              result={wizard.manualResult}
+              onCheck={wizard.runManualCheck}
+              onChange={wizard.clearWork}
+              onRestart={wizard.restart}
             />
           ) : null}
           {wizard.step === "install" ? (

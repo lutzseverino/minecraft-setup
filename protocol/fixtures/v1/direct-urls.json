@@ -1,0 +1,186 @@
+{
+  "valid": [
+    {
+      "url": "https://0.%D7%90/example",
+      "fingerprint": "msm-v1-sha256:5984e1f8e4554285c7a882fd9901eb901dec894b6559d74bcecae04826ce15f3"
+    },
+    {
+      "url": "https://xn--a.example/x",
+      "fingerprint": "msm-v1-sha256:680d45b42a85a5ae2e27a370ab00ceff2179c57b5eb67ef7a0be2383a23bcb04"
+    },
+    {
+      "url": "https://%78N--a.example/x",
+      "fingerprint": "msm-v1-sha256:5abe654a4e4faee5d2e431bc13b81e0a7269fd40d30da0d9c19acfc409dc0de5"
+    },
+    {
+      "url": "https://-cdn-.example/x",
+      "fingerprint": "msm-v1-sha256:329d7403739480dfd3f6b8ee50055205ca8c893aeb22de9a4ca8b5b4000069b6"
+    },
+    {
+      "url": "https://%E2%98%83.example/x",
+      "fingerprint": "msm-v1-sha256:4910915ead2cdc22afb6c29cb58b8d4083806434bbce684bc32aa7ffeab8ad7b"
+    },
+    {
+      "url": "https://%66cdn.example.com/x",
+      "fingerprint": "msm-v1-sha256:967ba202ffe34732a03c92b746ff07c77075f0a423b96f3b375386a468ac5d2a"
+    },
+    {
+      "url": "https://a_b.com/x",
+      "fingerprint": "msm-v1-sha256:d857629e89e454fe0b669069073bb9ee03ebcb556de4147001ca60c217ea8e6d"
+    },
+    {
+      "url": "https://abc..def/x",
+      "fingerprint": "msm-v1-sha256:0b988573fa73cfa9459feaae1d79abbe1d054ca3c9646ec3dabb1addace8a366"
+    },
+    {
+      "url": "https://8.8.8.8:65535/x",
+      "fingerprint": "msm-v1-sha256:44adeea049f91d9178b2a53fa48492b22dd084c7d71e23db2f6998b08d2b949f"
+    },
+    {
+      "url": "https://[::ffff:8.8.8.8]:0/x",
+      "fingerprint": "msm-v1-sha256:7fdeb800e2f6951cff5f31e3b6c947afd2412843a2c767295166cf33d4311d6f"
+    },
+    {
+      "url": "https://[2600::192.168.0.1]:/x",
+      "fingerprint": "msm-v1-sha256:6245c0a0e30aefcc477d4099c7de80fd52f378e8945d670dbda3751f8c44d050"
+    },
+    {
+      "url": "https://cdn:00000000000000000000000000000000080?key=:@/?#@?",
+      "fingerprint": "msm-v1-sha256:e955b56d7e9205e259e906d1533676f53007651b92e831b9ef021d3337837b93"
+    },
+    {
+      "url": "https://cdn:",
+      "fingerprint": "msm-v1-sha256:e6235c1b04070607149930ebf3e3eec8ae6002c2c3ef4e3dd5c11804204d781f"
+    },
+    {
+      "url": "https://a+b!$&'()*+,;=~-._/!$&'()*+,;=~:@//%00%FF?/%5B#%5D",
+      "fingerprint": "msm-v1-sha256:575d2dbefd03fb653d20d5432b423473a98ce2b1552c6f8bb5379b4e3be0b40a"
+    },
+    {
+      "url": "https://%C3%A9.example/%E2%98%83",
+      "fingerprint": "msm-v1-sha256:cea5515f90188548da1396ddd5dee81430ca288a8da81494664885ca2fb2ee47"
+    },
+    {
+      "url": "https://%EF%BD%86cdn.example/x",
+      "fingerprint": "msm-v1-sha256:869f72a93a7441a9a9e90bc5efd3786c05d1d5ea3f08e28bd578ae64fcfccd4a"
+    },
+    {
+      "url": "https://a%2Eb.local../x",
+      "fingerprint": "msm-v1-sha256:8ff8d834261388c5f3053757633a6e8a512135d6452a1e4be2fffdcd0f8e29e6"
+    },
+    {
+      "url": "https://local",
+      "fingerprint": "msm-v1-sha256:3c22c511f9c805d277b96bb429f31ae0111a4b363f574156a2dc1be5e6457606"
+    },
+    {
+      "url": "https://example.0xg",
+      "fingerprint": "msm-v1-sha256:9d449c2e8a8d6912c5ba1ada43b2a14bde9eafd697902a8e173df88c46397521"
+    },
+    {
+      "url": "https://./?#",
+      "fingerprint": "msm-v1-sha256:134d598f718f894e1fec25dfac6bc0eed188b52bbbc5f1430dbfb2154d5c478b"
+    },
+    {
+      "url": "https://%2B%60%22.example/",
+      "fingerprint": "msm-v1-sha256:7db6cd796514377f5c384db23d817b79b87a32cd4237c3bc1869be83504985a0"
+    },
+    {
+      "url": "https://[2001:4860:0:0:0:0:0:1]:65535",
+      "fingerprint": "msm-v1-sha256:4a6297ae4fa8acf8fd86718e183b470e4691615c65b028ac8ffda215a14ce66d"
+    }
+  ],
+  "localOnly": [
+    "http://localhost:0",
+    "https://dev%2Elocalhost./x",
+    "http://%EF%BD%8Cocalhost:65535/x",
+    "http://127.255.0.1/x",
+    "https://[::1]:/x"
+  ],
+  "invalid": [
+    "https://a%D7%90.example/x",
+    "https://xn--a.%C3%A9/x",
+    "https://xn--a.local",
+    "https://%23host.example/x",
+    "https://a%5Cb/x",
+    "https://%5B2600%3A%3A1%5D/x",
+    "https://host%3A443/x",
+    "https://cdn/%00#bad#",
+    "https://cdn/<tag>",
+    "https://cdn/\"",
+    "https://8.8.8.8:65536/x",
+    "https://[::ffff:008.008.008.008]/x",
+    "https://cdn:00065536",
+    "https://[2600::1]:65536/x",
+    "https://localhost:65536",
+    "https://cdn:99999999999999999999",
+    "https://cdn:-1/x",
+    "https://cdn:+1",
+    "https://cdn:80:90",
+    "https://cdn:%38%30",
+    "https://cdn:443a",
+    "https://[2600::8.8.8.08]/",
+    "https://[2600::8.8.8.256]/",
+    "https://[2600::00000]",
+    "https://[2600:::1]",
+    "https://[2600:1:2:3:4:5:6:7::]",
+    "https://[2600::1%25eth0]",
+    "https://[2600::1]x",
+    "https://[::ffff:127.0.0.1]/x",
+    "https://%38.8.8.8/x",
+    "https://8%2e8.8.8",
+    "https://8.8.8.8.",
+    "https://%EF%BC%98.8.8.8",
+    "https://010.010.010.010",
+    "https://example.0x",
+    "https://example.0Xff.",
+    "https://a.%31",
+    "http://127.1/x",
+    "https://%31%32%37.0.0.1/",
+    "https://host%2Elo%63al./",
+    "https://a%E3%80%82LOCAL",
+    "https://x.loca%EF%BD%8C",
+    "https://x.lo%C2%ADcal",
+    "https://host%40cdn/",
+    "https://host%2fcdn",
+    "https://%252e",
+    "https://x%00",
+    "https://%FF.com",
+    "https://%C0%AF",
+    "https://%ED%A0%80",
+    "https://%C2%AD",
+    "https://%CC%81.example",
+    "https://a%E2%80%8Db.com",
+    "https://@cdn/x",
+    "https://:@cdn/x",
+    "https://user:pass@cdn",
+    "http://@localhost/x",
+    "http://cdn/x",
+    "HTTPS://cdn/x",
+    "https:///cdn/x",
+    "https://?cdn",
+    "https://:443/x",
+    "https://cdn\\x",
+    "https://a|b/",
+    "https://é.com/",
+    "https://cdn/é",
+    "https://cdn/?雪",
+    "https://cdn/#☃",
+    "https://cdn/space here",
+    "https://cdn/line\nbreak",
+    "https://cdn/x\t",
+    "https://cdn/x\u0000",
+    "https://cdn/[]",
+    "https://cdn/?q=[x]",
+    "https://cdn/#[]",
+    "https://cdn/{}",
+    "https://cdn/|",
+    "https://cdn/#a#b",
+    "https://cdn/%",
+    "https://cdn/%2",
+    "https://cdn/%GG",
+    "https://cdn/?a=%x0",
+    "https://cdn/#%0x",
+    "http://localhost/bad%",
+    "http://127.0.0.1/\\x"
+  ]
+}

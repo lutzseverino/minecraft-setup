@@ -6,6 +6,8 @@ mod sklauncher;
 use std::path::{Path, PathBuf};
 
 pub use manual::ManualLauncherAdapter;
+#[cfg(test)]
+pub(crate) use official_minecraft::tests::with_test_home;
 pub use official_minecraft::OfficialMinecraftLauncherAdapter;
 pub use sklauncher::SklauncherAdapter;
 

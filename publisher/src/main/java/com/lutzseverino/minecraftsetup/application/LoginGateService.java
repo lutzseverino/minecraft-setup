@@ -2,7 +2,7 @@ package com.lutzseverino.minecraftsetup.application;
 
 import com.lutzseverino.minecraftsetup.domain.ComplianceRecord;
 import com.lutzseverino.minecraftsetup.domain.GateOutcome;
-import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
 import com.lutzseverino.minecraftsetup.domain.SetupCompliancePolicy;
 import java.util.Objects;
@@ -27,7 +27,13 @@ public final class LoginGateService {
   }
 
   public LoginGateDecision decide(UUID playerId, boolean bypass) {
-    ManifestSnapshot manifest;
+    synchronized (manifests) {
+      return decideLocked(playerId, bypass);
+    }
+  }
+
+  private LoginGateDecision decideLocked(UUID playerId, boolean bypass) {
+    ManifestGeneration manifest;
     Optional<ComplianceRecord> record;
     try {
       manifest = manifests.current();
@@ -39,20 +45,14 @@ public final class LoginGateService {
           : LoginGateDecision.allowed(outcome);
     }
 
-    GateOutcome outcome = policy.decide(bypass, record, manifest.fingerprint());
-    if (outcome == GateOutcome.ALLOW_ADVISORY_REQUIRED
-        || outcome == GateOutcome.ALLOW_ADVISORY_OUTDATED) {
-      SetupChallenge challenge = challenges.issue(playerId, manifest.fingerprint());
-      return LoginGateDecision.advisory(outcome, challenge.code());
-    }
-    if (!outcome.denied()) {
+    var approvals = manifest.approvals();
+    GateOutcome outcome = policy.decide(bypass, record, approvals);
+    if (!outcome.needsSetup()) {
       return LoginGateDecision.allowed(outcome);
     }
-    if (outcome == GateOutcome.DENY_FAILURE) {
-      return LoginGateDecision.denied(outcome, Optional.empty());
-    }
-
-    SetupChallenge challenge = challenges.issue(playerId, manifest.fingerprint());
-    return LoginGateDecision.denied(outcome, Optional.of(challenge.code()));
+    SetupChallenge challenge = challenges.issue(playerId, approvals);
+    return outcome.denied()
+        ? LoginGateDecision.denied(outcome, Optional.of(challenge.code()))
+        : LoginGateDecision.advisory(outcome, challenge.code());
   }
 }

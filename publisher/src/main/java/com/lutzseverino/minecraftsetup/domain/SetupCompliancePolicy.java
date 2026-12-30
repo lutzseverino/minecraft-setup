@@ -12,14 +12,14 @@ public final class SetupCompliancePolicy {
   }
 
   public GateOutcome decide(
-      boolean bypass, Optional<ComplianceRecord> record, ManifestFingerprint currentFingerprint) {
+      boolean bypass, Optional<ComplianceRecord> record, ApprovedProfiles current) {
     if (mode == GateMode.OFF) {
       return GateOutcome.ALLOW_OFF;
     }
     if (bypass) {
       return GateOutcome.ALLOW_BYPASS;
     }
-    if (record.filter(value -> value.matches(currentFingerprint)).isPresent()) {
+    if (record.filter(value -> value.matches(current)).isPresent()) {
       return GateOutcome.ALLOW_CURRENT;
     }
     if (mode == GateMode.ADVISORY) {

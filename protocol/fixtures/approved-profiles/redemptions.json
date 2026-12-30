@@ -1,0 +1,125 @@
+{
+  "semantics": [
+    "Each case starts from the challenge below, freshly issued to an authenticated player and unredeemed.",
+    "A case with 'after' first redeems the named case with the same challenge.",
+    "Manual and automated routes send the same request shape to the same endpoint; route is test metadata only.",
+    "A failed request creates or updates no compliance record."
+  ],
+  "challenge": {
+    "code": "0123-4567-89AB-CDEF",
+    "issuedTo": "10920508-d5d8-3eed-93d2-92f193afe7d7",
+    "issuedAfter": "authentication",
+    "approvedFingerprints": [
+      "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+      "msm-v1-sha256:a13fcd68a4a73c26f36a61b882631c64c6de7d2191af37c610d9b81dbed5b90d"
+    ],
+    "expiresInSeconds": 600
+  },
+  "cases": [
+    {
+      "id": "manual-baseline",
+      "route": "manual",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "0123-4567-89AB-CDEF",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200,
+      "record": {
+        "player": "10920508-d5d8-3eed-93d2-92f193afe7d7",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline"
+      }
+    },
+    {
+      "id": "automated-visual",
+      "route": "automated",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "0123-4567-89AB-CDEF",
+        "manifestFingerprint": "msm-v1-sha256:a13fcd68a4a73c26f36a61b882631c64c6de7d2191af37c610d9b81dbed5b90d",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200,
+      "record": {
+        "player": "10920508-d5d8-3eed-93d2-92f193afe7d7",
+        "manifestFingerprint": "msm-v1-sha256:a13fcd68a4a73c26f36a61b882631c64c6de7d2191af37c610d9b81dbed5b90d",
+        "profileId": "visual"
+      }
+    },
+    {
+      "id": "profile-from-another-manifest",
+      "route": "manual",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "0123-4567-89AB-CDEF",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 409,
+      "code": "profile_invalid"
+    },
+    {
+      "id": "superseded-fingerprint",
+      "route": "manual",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "0123-4567-89AB-CDEF",
+        "manifestFingerprint": "msm-v1-sha256:8e9196ea7a50f371544bf388c6374a221b27fcc437126cefc07c3f2c414fea29",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 409,
+      "code": "fingerprint_mismatch"
+    },
+    {
+      "id": "reused-challenge",
+      "route": "manual",
+      "after": "manual-baseline",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "0123-4567-89AB-CDEF",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 404,
+      "code": "challenge_invalid"
+    },
+    {
+      "id": "unknown-challenge",
+      "route": "manual",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "ZZZZ-ZZZZ-ZZZZ-ZZZZ",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 404,
+      "code": "challenge_invalid"
+    }
+  ]
+}

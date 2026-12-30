@@ -3,12 +3,15 @@ package com.lutzseverino.minecraftsetup.infrastructure.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.lutzseverino.minecraftsetup.domain.ApprovedProfiles;
 import com.lutzseverino.minecraftsetup.domain.ChallengeCode;
 import com.lutzseverino.minecraftsetup.domain.ManifestFingerprint;
+import com.lutzseverino.minecraftsetup.domain.ProfileId;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +37,10 @@ class InMemoryChallengeRepositoryTest {
     return new SetupChallenge(
         UUID.randomUUID(),
         new ChallengeCode(code),
-        new ManifestFingerprint("msm-v1-sha256:" + "a".repeat(64)),
+        new ApprovedProfiles(
+            Map.of(
+                new ProfileId("standard"),
+                new ManifestFingerprint("msm-v1-sha256:" + "a".repeat(64)))),
         expiresAt);
   }
 }

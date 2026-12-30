@@ -1,6 +1,6 @@
 package com.lutzseverino.minecraftsetup.application;
 
-import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import java.util.Objects;
 
 public final class ManifestPublicationService {
@@ -17,20 +17,24 @@ public final class ManifestPublicationService {
     this.publisher = Objects.requireNonNull(publisher, "publisher");
   }
 
-  public ManifestSnapshot validate() throws ManifestUnavailableException {
+  public ManifestGeneration validate() throws ManifestUnavailableException {
     return loader.load();
   }
 
-  public ManifestSnapshot publish() throws ManifestUnavailableException, PublicationException {
-    ManifestSnapshot snapshot = loader.load();
-    publisher.publish(snapshot);
-    registry.activate(snapshot);
+  public ManifestGeneration publish() throws ManifestUnavailableException, PublicationException {
+    ManifestGeneration snapshot = loader.load();
+    synchronized (registry) {
+      publisher.publish(snapshot);
+      registry.activate(snapshot);
+    }
     return snapshot;
   }
 
-  public ManifestSnapshot activateWithoutPublishing() throws ManifestUnavailableException {
-    ManifestSnapshot snapshot = loader.load();
-    registry.activate(snapshot);
+  public ManifestGeneration activateWithoutPublishing() throws ManifestUnavailableException {
+    ManifestGeneration snapshot = loader.load();
+    synchronized (registry) {
+      registry.activate(snapshot);
+    }
     return snapshot;
   }
 }

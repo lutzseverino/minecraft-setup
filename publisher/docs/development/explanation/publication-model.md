@@ -1,26 +1,20 @@
-# Publication Model
+# Publication model
 
-## Purpose
+Startup and reload validate and activate all configured sources.
+`manifest.publish-on-start` also writes static files. Command validation is
+read-only. A publish command validates again before changing anything.
 
-Explain why the plugin writes a static file and binds its optional HTTP server to
-loopback.
+Single mode preserves the source bytes at `publication.output`. Indexed mode
+validates each one-profile manifest, revalidates its normalized canonical
+bytes and checks the generated index against the bundled v1 schema.
 
-## Overview
+The publisher links complete immutable `manifests/<fingerprint hex>.json`
+files beside the output, replaces the legacy output with the first choice,
+then atomically renames `profiles.json` last. Different bytes at an existing
+immutable path abort publication. A failed index switch restores the legacy
+output and leaves the previous approvals active. Use a filesystem supporting
+hard links and atomic renames for indexed publication.
 
-Paper does not normally own public HTTPS certificates or port 443. The plugin
-therefore validates an administrator-owned source, then writes a complete output
-atomically. A web server can serve that file directly. When attestation is
-needed, the same web server proxies the two well-known paths to the loopback
-adapter.
-
-## Key Concepts
-
-- Public TLS remains an infrastructure concern.
-- Clients never observe a partially written manifest.
-- The built-in server rejects non-loopback binds.
-- The manifest and attestation exchange share one HTTPS origin.
-
-## Implications
-
-The plugin works with Nginx, Caddy, Apache, a hosting panel, or static deployment
-without teaching the domain about any of them.
+Loopback discovery retains earlier immutable documents across reloads. The
+index has its own ETag. In single mode it returns 404 so clients fall back
+to `manifest.json`. A reverse proxy owns public HTTPS.

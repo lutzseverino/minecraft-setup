@@ -1,6 +1,7 @@
 package com.lutzseverino.minecraftsetup.application;
 
-import com.lutzseverino.minecraftsetup.domain.ManifestFingerprint;
+import com.lutzseverino.minecraftsetup.domain.ApprovedProfiles;
+import com.lutzseverino.minecraftsetup.domain.ChallengeCode;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
 import java.time.Clock;
 import java.time.Duration;
@@ -30,18 +31,18 @@ public final class ChallengeIssuer {
     this.timeToLive = timeToLive;
   }
 
-  public synchronized SetupChallenge issue(UUID playerId, ManifestFingerprint fingerprint) {
+  public synchronized SetupChallenge issue(UUID playerId, ApprovedProfiles approvals) {
     Instant now = clock.instant();
     return repository
-        .findReusable(playerId, fingerprint, now)
+        .findReusable(playerId, approvals, now)
         .orElseGet(
             () -> {
-              com.lutzseverino.minecraftsetup.domain.ChallengeCode code;
+              ChallengeCode code;
               do {
                 code = codeGenerator.next();
               } while (repository.contains(code));
               SetupChallenge challenge =
-                  new SetupChallenge(playerId, code, fingerprint, now.plus(timeToLive));
+                  new SetupChallenge(playerId, code, approvals, now.plus(timeToLive));
               repository.saveReplacingPlayerChallenge(challenge);
               return challenge;
             });

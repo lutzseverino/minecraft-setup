@@ -51,6 +51,9 @@ export function ServerScreen({
   setupCode,
 }: ServerScreenProps) {
   const { t } = useTranslation();
+  const manifest = resolved?.documents.find((doc) =>
+    doc.manifest.profiles.some((p) => p.id === resolved.server.selectedProfile),
+  )?.manifest;
 
   return (
     <ScreenShell
@@ -122,13 +125,13 @@ export function ServerScreen({
           />
         ) : null}
 
-        {resolved ? (
+        {resolved && manifest ? (
           <StatusRow
             detail={t("server.resolved.detail", {
-              minecraft: resolved.manifest.minecraft.version,
-              version: resolved.manifest.manifestVersion,
+              minecraft: manifest.minecraft.version,
+              version: manifest.manifestVersion,
             })}
-            label={resolved.manifest.displayName}
+            label={manifest.displayName}
             meta={t(statusKey(resolved.updateStatus))}
             tone={statusTone(resolved.updateStatus)}
           />

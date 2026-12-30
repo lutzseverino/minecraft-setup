@@ -1,6 +1,6 @@
 package com.lutzseverino.minecraftsetup.platform.bukkit;
 
-import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -36,7 +36,7 @@ public final class SetupPublisherCommand implements CommandExecutor, TabComplete
         case "publish" -> showManifest(sender, "Manifest published", plugin.publishManifest());
         case "reload" -> {
           plugin.reloadRuntime();
-          sender.sendMessage("Minecraft Setup Publisher reloaded.");
+          showManifest(sender, "Reloaded", plugin.currentManifest());
         }
         default -> {
           return false;
@@ -61,15 +61,20 @@ public final class SetupPublisherCommand implements CommandExecutor, TabComplete
   }
 
   private void showStatus(CommandSender sender) throws Exception {
-    ManifestSnapshot snapshot = plugin.currentManifest();
-    sender.sendMessage("Manifest: " + snapshot.fingerprint().value());
+    ManifestGeneration snapshot = plugin.currentManifest();
+    showManifest(sender, "Active", snapshot);
     sender.sendMessage(
         "Gate mode: " + plugin.settings().gate().mode().name().toLowerCase(Locale.ROOT));
     sender.sendMessage(
         "HTTP adapter: " + (plugin.settings().http().enabled() ? "enabled" : "disabled"));
   }
 
-  private static void showManifest(CommandSender sender, String prefix, ManifestSnapshot snapshot) {
-    sender.sendMessage(prefix + ": " + snapshot.fingerprint().value());
+  private static void showManifest(
+      CommandSender sender, String prefix, ManifestGeneration snapshot) {
+    for (var manifest : snapshot.manifests()) {
+      for (var id : manifest.profiles()) {
+        sender.sendMessage(prefix + " " + id.value() + ": " + manifest.fingerprint().value());
+      }
+    }
   }
 }

@@ -8,6 +8,7 @@ import com.lutzseverino.minecraftsetup.application.ComplianceRepository;
 import com.lutzseverino.minecraftsetup.domain.ChallengeCode;
 import com.lutzseverino.minecraftsetup.domain.ComplianceRecord;
 import com.lutzseverino.minecraftsetup.domain.ManifestFingerprint;
+import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.ManifestSnapshot;
 import com.lutzseverino.minecraftsetup.domain.ProfileId;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
@@ -35,18 +36,20 @@ class LoopbackSetupHttpServerTest {
     ManifestFingerprint fingerprint = new ManifestFingerprint("msm-v1-sha256:" + "a".repeat(64));
     ProfileId profile = new ProfileId("standard");
     byte[] manifestBytes = "{\"schemaVersion\":1}".getBytes(StandardCharsets.UTF_8);
-    ManifestSnapshot snapshot = new ManifestSnapshot(fingerprint, Set.of(profile), manifestBytes);
+    ManifestSnapshot snapshot =
+        new ManifestSnapshot(fingerprint, Set.of(profile, new ProfileId("other")), manifestBytes);
+    var generation = new ManifestGeneration(snapshot);
     InMemoryChallengeRepository challenges = new InMemoryChallengeRepository(clock, 100);
     ChallengeCode code = new ChallengeCode("0123456789ABCDEF");
     UUID playerId = UUID.randomUUID();
     challenges.saveReplacingPlayerChallenge(
-        new SetupChallenge(playerId, code, fingerprint, now.plusSeconds(600)));
+        new SetupChallenge(playerId, code, generation.approvals(), now.plusSeconds(600)));
     MemoryComplianceRepository compliance = new MemoryComplianceRepository();
     AttestationService attestations =
-        new AttestationService(challenges, compliance, () -> snapshot, clock);
+        new AttestationService(challenges, compliance, () -> generation, clock);
 
     try (LoopbackSetupHttpServer server =
-        new LoopbackSetupHttpServer("127.0.0.1", 0, false, () -> snapshot, attestations, clock)) {
+        new LoopbackSetupHttpServer("127.0.0.1", 0, false, () -> generation, attestations, clock)) {
       server.start();
       HttpClient client = HttpClient.newHttpClient();
       URI manifestUri =
@@ -60,6 +63,18 @@ class LoopbackSetupHttpServerTest {
       assertEquals(new String(manifestBytes, StandardCharsets.UTF_8), manifest.body());
       assertEquals(
           "\"" + fingerprint.value() + "\"", manifest.headers().firstValue("ETag").orElseThrow());
+
+      for (String path :
+          new String[] {"profiles.json", "manifest.json/extra", "attestations-more"}) {
+        assertEquals(
+            404,
+            client
+                .send(
+                    HttpRequest.newBuilder(manifestUri.resolve(path)).build(),
+                    HttpResponse.BodyHandlers.discarding())
+                .statusCode(),
+            path);
+      }
 
       URI attestationUri =
           URI.create(
@@ -92,7 +107,7 @@ class LoopbackSetupHttpServerTest {
               .firstValue("Content-Type")
               .orElseThrow()
               .startsWith("application/problem+json"));
-      assertTrue(compliance.find(playerId).orElseThrow().matches(fingerprint));
+      assertTrue(compliance.find(playerId).orElseThrow().matches(generation.approvals()));
     }
   }
 

@@ -1,0 +1,250 @@
+{
+  "rules": [
+    "Validate only the profile the player selected, against its approved manifest.",
+    "Every selected resource must exist at target/fileName with the manifest's SHA-512; required=false does not make it optional.",
+    "Files the manifest does not declare are reported as unmanaged and never change the result.",
+    "Validation reads the player's chosen game directory and writes nothing."
+  ],
+  "cases": [
+    {
+      "id": "baseline-exact",
+      "manifest": "baseline-2026.11.3.json",
+      "profile": "baseline",
+      "files": [
+        {
+          "path": "mods/fabric-api-0.165.2+26.3.jar",
+          "sha512": "21ce87863ed73c4c871e072f13c5a7b00bd148a098c5064a5f381479d1ddd7c54b0f40ef7d17ce2ae5712deb647c5fcaf12cb72fb663fe8d958188e870b33de0"
+        },
+        {
+          "path": "mods/sodium-fabric-0.9.2+mc26.3.jar",
+          "sha512": "f3f260f204b8ce5e8777c2c73f537956755ec61f3817b0b78b5e5568e8aa40f14891f146475075109747665c7c88a45ca0ca9a8df3c68d79c58ecdaa8d8c4b93"
+        },
+        {
+          "path": "mods/ferritecore-9.0.0-fabric.jar",
+          "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584"
+        },
+        {
+          "path": "mods/ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+          "sha512": "8e139589fd995bce3d485a34d92a07243964212f7ed2e4fc2f6de5b9a74d0f59b03252e7ce40c64e006cf3e21bed5de27b830d33ef048b286e041f6178ad8428"
+        },
+        {
+          "path": "mods/entityculling-fabric-1.11.3-mc26.3.jar",
+          "sha512": "b6209bb62d72376d3fd284da137ec93a6dd38ebe5fd38ab9190deeade68b5b7f4bf915f4abcb4a807afe18cb9f0b59e11be789d46df6f0e6f64388ed2edc284d"
+        },
+        {
+          "path": "mods/voicechat-fabric-2.6.27+26.3.jar",
+          "sha512": "f2de66761c0f249bb0f9a4b348f98b97ab4e89d3ed3fd37638420364b7431b757933aa08c0cc3e7ba3dd85a602d6c2de313c2309fc587e93cabf31fc5f6df27e"
+        }
+      ],
+      "result": "match",
+      "unmanaged": []
+    },
+    {
+      "id": "baseline-with-unrelated-file",
+      "manifest": "baseline-2026.11.3.json",
+      "profile": "baseline",
+      "files": [
+        {
+          "path": "mods/fabric-api-0.165.2+26.3.jar",
+          "sha512": "21ce87863ed73c4c871e072f13c5a7b00bd148a098c5064a5f381479d1ddd7c54b0f40ef7d17ce2ae5712deb647c5fcaf12cb72fb663fe8d958188e870b33de0"
+        },
+        {
+          "path": "mods/sodium-fabric-0.9.2+mc26.3.jar",
+          "sha512": "f3f260f204b8ce5e8777c2c73f537956755ec61f3817b0b78b5e5568e8aa40f14891f146475075109747665c7c88a45ca0ca9a8df3c68d79c58ecdaa8d8c4b93"
+        },
+        {
+          "path": "mods/ferritecore-9.0.0-fabric.jar",
+          "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584"
+        },
+        {
+          "path": "mods/ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+          "sha512": "8e139589fd995bce3d485a34d92a07243964212f7ed2e4fc2f6de5b9a74d0f59b03252e7ce40c64e006cf3e21bed5de27b830d33ef048b286e041f6178ad8428"
+        },
+        {
+          "path": "mods/entityculling-fabric-1.11.3-mc26.3.jar",
+          "sha512": "b6209bb62d72376d3fd284da137ec93a6dd38ebe5fd38ab9190deeade68b5b7f4bf915f4abcb4a807afe18cb9f0b59e11be789d46df6f0e6f64388ed2edc284d"
+        },
+        {
+          "path": "mods/voicechat-fabric-2.6.27+26.3.jar",
+          "sha512": "f2de66761c0f249bb0f9a4b348f98b97ab4e89d3ed3fd37638420364b7431b757933aa08c0cc3e7ba3dd85a602d6c2de313c2309fc587e93cabf31fc5f6df27e"
+        },
+        {
+          "path": "mods/unrelated-minimap.jar",
+          "sha512": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "result": "match",
+      "unmanaged": [
+        "mods/unrelated-minimap.jar"
+      ]
+    },
+    {
+      "id": "baseline-with-visual-extras",
+      "manifest": "baseline-2026.11.3.json",
+      "profile": "baseline",
+      "files": [
+        {
+          "path": "mods/fabric-api-0.165.2+26.3.jar",
+          "sha512": "21ce87863ed73c4c871e072f13c5a7b00bd148a098c5064a5f381479d1ddd7c54b0f40ef7d17ce2ae5712deb647c5fcaf12cb72fb663fe8d958188e870b33de0"
+        },
+        {
+          "path": "mods/sodium-fabric-0.9.2+mc26.3.jar",
+          "sha512": "f3f260f204b8ce5e8777c2c73f537956755ec61f3817b0b78b5e5568e8aa40f14891f146475075109747665c7c88a45ca0ca9a8df3c68d79c58ecdaa8d8c4b93"
+        },
+        {
+          "path": "mods/ferritecore-9.0.0-fabric.jar",
+          "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584"
+        },
+        {
+          "path": "mods/ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+          "sha512": "8e139589fd995bce3d485a34d92a07243964212f7ed2e4fc2f6de5b9a74d0f59b03252e7ce40c64e006cf3e21bed5de27b830d33ef048b286e041f6178ad8428"
+        },
+        {
+          "path": "mods/entityculling-fabric-1.11.3-mc26.3.jar",
+          "sha512": "b6209bb62d72376d3fd284da137ec93a6dd38ebe5fd38ab9190deeade68b5b7f4bf915f4abcb4a807afe18cb9f0b59e11be789d46df6f0e6f64388ed2edc284d"
+        },
+        {
+          "path": "mods/voicechat-fabric-2.6.27+26.3.jar",
+          "sha512": "f2de66761c0f249bb0f9a4b348f98b97ab4e89d3ed3fd37638420364b7431b757933aa08c0cc3e7ba3dd85a602d6c2de313c2309fc587e93cabf31fc5f6df27e"
+        },
+        {
+          "path": "mods/iris-fabric-1.11.7+mc26.3.jar",
+          "sha512": "d8d3312f77fc52a48e4a6cd836fda33669bdebcb4de0b8c0d30adc808b287330a533e0baef355cc1ce6336a26851d9775369a802a4666b7b7a6266af20088f42"
+        },
+        {
+          "path": "mods/DistantHorizons-3.3.4-26.3-fabric-neoforge.jar",
+          "sha512": "0b90b1b08d99974bfc3c8e86b2ceb252e2f91715ed66b925004c28335fb44e1bddbbb6b8043e4d4d53c87ed247789cd1788b1ba4e3f4394efe154e0c59cff236"
+        }
+      ],
+      "result": "match",
+      "unmanaged": [
+        "mods/iris-fabric-1.11.7+mc26.3.jar",
+        "mods/DistantHorizons-3.3.4-26.3-fabric-neoforge.jar"
+      ]
+    },
+    {
+      "id": "baseline-old-entity-culling",
+      "manifest": "baseline-2026.11.3.json",
+      "profile": "baseline",
+      "files": [
+        {
+          "path": "mods/fabric-api-0.165.2+26.3.jar",
+          "sha512": "21ce87863ed73c4c871e072f13c5a7b00bd148a098c5064a5f381479d1ddd7c54b0f40ef7d17ce2ae5712deb647c5fcaf12cb72fb663fe8d958188e870b33de0"
+        },
+        {
+          "path": "mods/sodium-fabric-0.9.2+mc26.3.jar",
+          "sha512": "f3f260f204b8ce5e8777c2c73f537956755ec61f3817b0b78b5e5568e8aa40f14891f146475075109747665c7c88a45ca0ca9a8df3c68d79c58ecdaa8d8c4b93"
+        },
+        {
+          "path": "mods/ferritecore-9.0.0-fabric.jar",
+          "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584"
+        },
+        {
+          "path": "mods/ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+          "sha512": "8e139589fd995bce3d485a34d92a07243964212f7ed2e4fc2f6de5b9a74d0f59b03252e7ce40c64e006cf3e21bed5de27b830d33ef048b286e041f6178ad8428"
+        },
+        {
+          "path": "mods/voicechat-fabric-2.6.27+26.3.jar",
+          "sha512": "f2de66761c0f249bb0f9a4b348f98b97ab4e89d3ed3fd37638420364b7431b757933aa08c0cc3e7ba3dd85a602d6c2de313c2309fc587e93cabf31fc5f6df27e"
+        },
+        {
+          "path": "mods/entityculling-fabric-1.11.2-mc26.3.jar",
+          "sha512": "c5d8947cb022f8baed4bf17e38ca598c56b8049871e7e47fb462bcecc9bc01e7eb75290494199fcb1aa73f5e37f93a296211ba78c9dd2a5bff30d5eed497ebcc"
+        }
+      ],
+      "result": "mismatch",
+      "mismatched": [
+        "entityculling"
+      ],
+      "unmanaged": [
+        "mods/entityculling-fabric-1.11.2-mc26.3.jar"
+      ]
+    },
+    {
+      "id": "visual-missing-distant-horizons",
+      "manifest": "visual-2026.11.3.json",
+      "profile": "visual",
+      "files": [
+        {
+          "path": "mods/fabric-api-0.165.2+26.3.jar",
+          "sha512": "21ce87863ed73c4c871e072f13c5a7b00bd148a098c5064a5f381479d1ddd7c54b0f40ef7d17ce2ae5712deb647c5fcaf12cb72fb663fe8d958188e870b33de0"
+        },
+        {
+          "path": "mods/sodium-fabric-0.9.2+mc26.3.jar",
+          "sha512": "f3f260f204b8ce5e8777c2c73f537956755ec61f3817b0b78b5e5568e8aa40f14891f146475075109747665c7c88a45ca0ca9a8df3c68d79c58ecdaa8d8c4b93"
+        },
+        {
+          "path": "mods/ferritecore-9.0.0-fabric.jar",
+          "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584"
+        },
+        {
+          "path": "mods/ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+          "sha512": "8e139589fd995bce3d485a34d92a07243964212f7ed2e4fc2f6de5b9a74d0f59b03252e7ce40c64e006cf3e21bed5de27b830d33ef048b286e041f6178ad8428"
+        },
+        {
+          "path": "mods/entityculling-fabric-1.11.3-mc26.3.jar",
+          "sha512": "b6209bb62d72376d3fd284da137ec93a6dd38ebe5fd38ab9190deeade68b5b7f4bf915f4abcb4a807afe18cb9f0b59e11be789d46df6f0e6f64388ed2edc284d"
+        },
+        {
+          "path": "mods/voicechat-fabric-2.6.27+26.3.jar",
+          "sha512": "f2de66761c0f249bb0f9a4b348f98b97ab4e89d3ed3fd37638420364b7431b757933aa08c0cc3e7ba3dd85a602d6c2de313c2309fc587e93cabf31fc5f6df27e"
+        },
+        {
+          "path": "mods/iris-fabric-1.11.7+mc26.3.jar",
+          "sha512": "d8d3312f77fc52a48e4a6cd836fda33669bdebcb4de0b8c0d30adc808b287330a533e0baef355cc1ce6336a26851d9775369a802a4666b7b7a6266af20088f42"
+        }
+      ],
+      "result": "mismatch",
+      "mismatched": [
+        "distant-horizons"
+      ],
+      "unmanaged": []
+    },
+    {
+      "id": "visual-renamed-file",
+      "manifest": "visual-2026.11.3.json",
+      "profile": "visual",
+      "files": [
+        {
+          "path": "mods/fabric-api-0.165.2+26.3.jar",
+          "sha512": "21ce87863ed73c4c871e072f13c5a7b00bd148a098c5064a5f381479d1ddd7c54b0f40ef7d17ce2ae5712deb647c5fcaf12cb72fb663fe8d958188e870b33de0"
+        },
+        {
+          "path": "mods/sodium-fabric-0.9.2+mc26.3.jar",
+          "sha512": "f3f260f204b8ce5e8777c2c73f537956755ec61f3817b0b78b5e5568e8aa40f14891f146475075109747665c7c88a45ca0ca9a8df3c68d79c58ecdaa8d8c4b93"
+        },
+        {
+          "path": "mods/ferritecore-9.0.0-fabric.jar",
+          "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584"
+        },
+        {
+          "path": "mods/ImmediatelyFast-Fabric-1.17.1+26.3.jar",
+          "sha512": "8e139589fd995bce3d485a34d92a07243964212f7ed2e4fc2f6de5b9a74d0f59b03252e7ce40c64e006cf3e21bed5de27b830d33ef048b286e041f6178ad8428"
+        },
+        {
+          "path": "mods/entityculling-fabric-1.11.3-mc26.3.jar",
+          "sha512": "b6209bb62d72376d3fd284da137ec93a6dd38ebe5fd38ab9190deeade68b5b7f4bf915f4abcb4a807afe18cb9f0b59e11be789d46df6f0e6f64388ed2edc284d"
+        },
+        {
+          "path": "mods/voicechat-fabric-2.6.27+26.3.jar",
+          "sha512": "f2de66761c0f249bb0f9a4b348f98b97ab4e89d3ed3fd37638420364b7431b757933aa08c0cc3e7ba3dd85a602d6c2de313c2309fc587e93cabf31fc5f6df27e"
+        },
+        {
+          "path": "mods/DistantHorizons-3.3.4-26.3-fabric-neoforge.jar",
+          "sha512": "0b90b1b08d99974bfc3c8e86b2ceb252e2f91715ed66b925004c28335fb44e1bddbbb6b8043e4d4d53c87ed247789cd1788b1ba4e3f4394efe154e0c59cff236"
+        },
+        {
+          "path": "mods/iris.jar",
+          "sha512": "d8d3312f77fc52a48e4a6cd836fda33669bdebcb4de0b8c0d30adc808b287330a533e0baef355cc1ce6336a26851d9775369a802a4666b7b7a6266af20088f42"
+        }
+      ],
+      "result": "mismatch",
+      "mismatched": [
+        "iris"
+      ],
+      "unmanaged": [
+        "mods/iris.jar"
+      ]
+    }
+  ]
+}
