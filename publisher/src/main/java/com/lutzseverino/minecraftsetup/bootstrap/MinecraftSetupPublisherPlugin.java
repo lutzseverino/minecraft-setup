@@ -30,7 +30,7 @@ public final class MinecraftSetupPublisherPlugin extends JavaPlugin implements S
           BukkitSettingsReader.readAtStart(getConfig(), getDataFolder().toPath());
       if (settings.profileSources().isEmpty()) saveBundledManifestIfMissing();
       runtime = PluginRuntime.start(this, settings, null);
-    } catch (Exception | LinkageError failure) {
+    } catch (Throwable failure) {
       getLogger().severe("Could not start Minecraft Setup Publisher: " + failure.getMessage());
       if (!PluginRuntime.refuseEveryone(this)) getServer().getPluginManager().disablePlugin(this);
     }

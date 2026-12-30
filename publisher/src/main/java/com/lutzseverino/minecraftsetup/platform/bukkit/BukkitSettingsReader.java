@@ -20,8 +20,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 public final class BukkitSettingsReader {
   private static final String CONFIG = "config.yml";
+  private static final Pattern COMMENT = Pattern.compile("(?m)(^|\\s)#.*");
   private static final Pattern MODE =
-      Pattern.compile("\\bmode[\"']?[ \\t]*:[ \\t]*[\"']?([\\w-]*)");
+      Pattern.compile("(?<![\\w-])mode[\"']?[ \\t]*:[ \\t]*[\"']?[ \\t]*([\\w-]*)");
+  private static final Pattern OPEN = Pattern.compile("(?i)off|false|no|advisory");
 
   private BukkitSettingsReader() {}
 
@@ -94,28 +96,26 @@ public final class BukkitSettingsReader {
     return read(config, dataDirectory);
   }
 
-  /** False only when config.yml says off or advisory, or leaves the mode at its default, off. */
+  /**
+   * False only when the mode is known to be off or advisory. Paper's own reading wins. If it cannot
+   * read the file, every mode still written there must say so. A missing file means the default,
+   * off.
+   */
   public static boolean mayEnforce(Path dataDirectory) {
-    String mode = "off";
     try {
       var text = new String(Files.readAllBytes(dataDirectory.resolve(CONFIG)), UTF_8);
       var config = new YamlConfiguration();
       try {
         config.loadFromString(text);
-        mode = config.getString("gate.mode", mode);
-      } catch (InvalidConfigurationException malformed) {
-        var written =
-            MODE.matcher(text.replaceAll("#.*", ""))
-                .results()
-                .map(match -> match.group(1))
-                .toList();
-        if (written.stream().anyMatch("enforce"::equalsIgnoreCase)) return true;
-        if (!written.isEmpty()) mode = written.get(0);
+      } catch (InvalidConfigurationException | RuntimeException malformed) {
+        var modes = MODE.matcher(COMMENT.matcher(text).replaceAll("")).results().toList();
+        return modes.isEmpty()
+            || !modes.stream().allMatch(mode -> OPEN.matcher(mode.group(1)).matches());
       }
-      return gateMode(mode) == GateMode.ENFORCE;
+      return gateMode(config.getString("gate.mode", "off")) == GateMode.ENFORCE;
     } catch (NoSuchFileException missing) {
       return false;
-    } catch (IOException | IllegalArgumentException unknown) {
+    } catch (IOException | RuntimeException unknown) {
       return true;
     }
   }

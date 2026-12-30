@@ -60,6 +60,7 @@ class PluginRuntimeTest {
   private final YamlConfiguration config = new YamlConfiguration();
   private boolean failRegistration;
   private StartupRefusal refusal;
+  private boolean unreadable;
   private Plugin plugin;
   private PluginRuntime active;
   private Path source;
@@ -117,7 +118,10 @@ class PluginRuntimeTest {
             method ->
                 switch (method) {
                   case "getServer" -> server;
-                  case "getConfig" -> config;
+                  case "getConfig" -> {
+                    if (unreadable) throw new IllegalStateException("Unreadable");
+                    yield config;
+                  }
                   case "getDataFolder" -> root.toFile();
                   case "getLogger" -> Logger.getAnonymousLogger();
                   default -> throw new AssertionError(method);
@@ -177,6 +181,10 @@ class PluginRuntimeTest {
     config.save(root.resolve("config.yml").toFile());
     assertEquals("Closed", refusedAtStart());
     config.set("messages.catalog", "missing.json");
+    assertEquals("The setup check is temporarily unavailable.", refusedAtStart());
+    // YAML tags such as !Closed throw an unchecked exception that Bukkit does not handle.
+    Files.writeString(root.resolve("config.yml"), "gate:\n  mode: enforce\nmessages: !Closed");
+    unreadable = true;
     assertEquals("The setup check is temporarily unavailable.", refusedAtStart());
   }
 

@@ -28,9 +28,9 @@ redemption.
 
 With `gate.mode: enforce`, a plugin that cannot start refuses everyone,
 operators and bypass holders included. Check the MinecraftSetupPublisher error
-in the console, fix the problem and restart. If `config.yml` is damaged, the
-plugin refuses everyone unless the file still sets the mode to `off` or
-`advisory` or sets no mode.
+in the console, fix the problem and restart. If Paper cannot read `config.yml`,
+the plugin refuses everyone unless the file still visibly sets the mode to
+`off` or `advisory`.
 
 If the plugin is running but cannot read setup state, for example after a
 failed save, it refuses everyone without the bypass permission. Restart after

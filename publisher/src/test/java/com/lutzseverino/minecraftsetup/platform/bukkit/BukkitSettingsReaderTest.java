@@ -59,8 +59,14 @@ class BukkitSettingsReaderTest {
         "gate: {mode: 'enforce', x: [}        | true",
         "gate: {mode: enforced, x: [}         | true",
         "gate: {mode: 'off', x: [}            | false",
+        "gate: {mode: enforce, x: !Closed y}  | true",
+        "gate: {mode: 'off', x: !Closed y}    | false",
         "gate: {mode: advisory, x: [}         | false",
-        "http: [ # mode: enforce              | false",
+        "gate: {mode: no}, x: [               | false",
+        "gate: {mode: ' enforce '}, x: [      | true",
+        "gate: {mode: 'off'}, x: [ # mode: enforce | false",
+        "{x: '<#ff0000>', gate: {mode: enforce}, y: [ | true",
+        "http: [                              | true",
         "{gate: {mode: off}, gate.mode: enforce, x: [} | true",
       })
   void onlyAKnownOffOrAdvisoryModeKeepsAFailedServerOpen(
