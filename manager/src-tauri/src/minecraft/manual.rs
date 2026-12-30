@@ -13,7 +13,7 @@ use super::{
 use crate::{
     commands::InstallPlan,
     manifest::{
-        schema::{ManifestResource, ManifestResourceHashes, SetupManifest},
+        schema::{ManifestResource, ManifestResourceHashes, ManifestResourceSource, SetupManifest},
         selected_resources,
     },
     system::path_safety,
@@ -44,10 +44,9 @@ fn compare(
     let mut mismatched = vec![];
     for resource in selected_resources(manifest, profile) {
         if let Some(actual) = files.remove(&relative_path(resource)) {
-            let expected = if resource.hashes == ManifestResourceHashes::default() {
-                resolve(resource)?
-            } else {
-                resource.hashes.clone()
+            let expected = match resource.source {
+                ManifestResourceSource::Modrinth { .. } => resolve(resource)?,
+                ManifestResourceSource::Direct { .. } => resource.hashes.clone(),
             };
             if expected
                 .sha512
@@ -90,8 +89,8 @@ fn observe(root: &Path, manifest: &SetupManifest, profile: &str) -> Result<Obser
         .map(|r| target_dir_name(setup_action_target(r.target.clone())))
         .collect::<BTreeSet<_>>();
     let expected = selected
-        .iter()
-        .map(|r| (relative_path(r), &r.hashes))
+        .into_iter()
+        .map(|r| (relative_path(r), r))
         .collect::<BTreeMap<_, _>>();
     let mut files = Observed::new();
     let read_error = |error| format!("Could not read the game folder: {error}");
@@ -113,11 +112,13 @@ fn observe(root: &Path, manifest: &SetupManifest, profile: &str) -> Result<Obser
             }
             let key = format!("{target}/{}", entry.file_name().to_string_lossy());
             let mut hashes = ManifestResourceHashes::default();
-            if let Some(declared) = expected.get(&key) {
-                if declared.sha512.is_some() || declared.sha256.is_none() {
+            if let Some(resource) = expected.get(&key) {
+                if matches!(resource.source, ManifestResourceSource::Modrinth { .. })
+                    || resource.hashes.sha512.is_some()
+                {
                     hashes.sha512 = Some(file_digest::<Sha512>(&entry.path())?);
                 }
-                if declared.sha256.is_some() {
+                if resource.hashes.sha256.is_some() {
                     hashes.sha256 = Some(file_digest::<Sha256>(&entry.path())?);
                 }
             }
@@ -135,7 +136,82 @@ mod tests {
         parse::parse_manifest,
     };
     use serde_json::Value;
+    use sha2::Digest;
     use std::collections::BTreeSet;
+
+    fn resolve_fixture(resource: &ManifestResource) -> Result<ManifestResourceHashes, String> {
+        assert!(matches!(
+            resource.source,
+            ManifestResourceSource::Modrinth { .. }
+        ));
+        Ok(resource.hashes.clone())
+    }
+
+    #[test]
+    fn modrinth_file_must_match_both_declared_sha256_and_resolved_sha512() {
+        let mut manifest = generation("g1.json").remove(0).manifest;
+        manifest.resources.truncate(1);
+        let resource = &mut manifest.resources[0];
+        let bytes = b"example mod";
+        resource.hashes = ManifestResourceHashes {
+            sha256: Some(format!("{:x}", Sha256::digest(bytes))),
+            sha512: None,
+        };
+        let root = std::env::temp_dir().join(format!("msm-manual-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(root.join("mods")).unwrap();
+        fs::write(root.join(relative_path(resource)), bytes).unwrap();
+        let files = observe(&root, &manifest, "baseline").unwrap();
+        fs::remove_dir_all(root).unwrap();
+
+        let check = |manifest: &SetupManifest, sha512: &str| {
+            compare(manifest, "baseline", files.clone(), |resource| {
+                Ok(ManifestResourceHashes {
+                    sha512: Some(sha512.into()),
+                    sha256: resource.hashes.sha256.clone(),
+                })
+            })
+            .unwrap()
+            .mismatched
+        };
+        let sha512 = format!("{:x}", Sha512::digest(bytes));
+        assert!(check(&manifest, &sha512).is_empty());
+        assert_eq!(check(&manifest, &"0".repeat(128)), ["fabric-api"]);
+        manifest.resources[0].hashes.sha256 = Some("0".repeat(64));
+        assert_eq!(check(&manifest, &sha512), ["fabric-api"]);
+    }
+
+    #[test]
+    fn declared_sha512_does_not_bypass_modrinth_errors() {
+        let mut manifest = generation("g1.json").remove(0).manifest;
+        manifest.resources.truncate(1);
+        let resource = &manifest.resources[0];
+        assert!(resource.hashes.sha512.is_some());
+        let files = Observed::from([(relative_path(resource), resource.hashes.clone())]);
+
+        let error = compare(&manifest, "baseline", files, |_| {
+            Err("Modrinth unavailable".into())
+        })
+        .unwrap_err();
+        assert_eq!(error, "Modrinth unavailable");
+    }
+
+    #[test]
+    fn direct_and_missing_files_need_no_lookup() {
+        let mut manifest = generation("g1.json").remove(0).manifest;
+        manifest.resources.truncate(2);
+        let direct = &mut manifest.resources[0];
+        direct.source = ManifestResourceSource::Direct {
+            url: "https://example.com/mod.jar".into(),
+        };
+        let files = Observed::from([(relative_path(direct), direct.hashes.clone())]);
+
+        let result = compare(&manifest, "baseline", files, |_| {
+            panic!("unexpected lookup")
+        })
+        .unwrap();
+        assert_eq!(result.mismatched, ["sodium"]);
+    }
 
     fn strings(value: &Value) -> Vec<String> {
         value
@@ -172,9 +248,12 @@ mod tests {
                     )
                 })
                 .collect();
-            let result = compare(&manifest, case["profile"].as_str().unwrap(), files, |_| {
-                panic!("unexpected lookup")
-            })
+            let result = compare(
+                &manifest,
+                case["profile"].as_str().unwrap(),
+                files,
+                resolve_fixture,
+            )
             .unwrap();
             assert_eq!(
                 result.mismatched.is_empty(),
@@ -228,9 +307,12 @@ mod tests {
                         .or_insert_with(|| resource.hashes.clone());
                 }
             }
-            let result = compare(manifest, case["profileId"].as_str().unwrap(), files, |_| {
-                panic!("unexpected lookup")
-            })
+            let result = compare(
+                manifest,
+                case["profileId"].as_str().unwrap(),
+                files,
+                resolve_fixture,
+            )
             .unwrap();
             assert_eq!(result.mismatched.is_empty(), case["accepted"], "{case}");
         }

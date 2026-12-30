@@ -48,11 +48,13 @@ verifies direct resource hashes and resolves pinned Modrinth metadata against
 the declared project, version, Minecraft version, loader, primary filename,
 size, CDN URL, and SHA-512 digest.
 
-Manual checks use every declared hash and consult Modrinth only for resources
-without hashes. Every selected file must match at its exact `target/fileName`,
-including files marked `required: false`. Other files directly inside the
-selected target directories are reported separately and ignored. Minecraft
-and loader versions are informational.
+Manual checks require every selected file, including those marked
+`required: false`, to match every declared hash at its exact `target/fileName`.
+For each Modrinth file found there, the manager also performs the same metadata
+checks as automated setup and verifies the file against Modrinth's SHA-512.
+Other files directly inside the selected target directories are reported
+separately and ignored. Locally installed Minecraft and loader versions are
+informational.
 
 With a setup code the backend repeats validation and sends the same
 [attestation](../../../../protocol/spec/v1/attestation.md) for either route,
