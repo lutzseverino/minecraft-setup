@@ -13,7 +13,7 @@ those requests are reviewed and safely applied.
 
 ## Protocol V1
 
-See [1.2.0 changes and immutable consumer links](CHANGELOG.md) and the
+See [1.3.0 changes and immutable consumer links](CHANGELOG.md) and the
 [approved profile conformance collection](fixtures/approved-profiles/README.md).
 
 Version 1 is defined by these normative artifacts:
@@ -28,6 +28,7 @@ Version 1 is defined by these normative artifacts:
 | [`schema/v1/problem.schema.json`](schema/v1/problem.schema.json) | Machine-readable protocol error contract |
 | [`spec/v1/manifest.md`](spec/v1/manifest.md) | Semantic validation and resource behavior |
 | [`spec/v1/canonicalization.md`](spec/v1/canonicalization.md) | Normalization and stable fingerprints |
+| [`spec/v1/public-addresses.md`](spec/v1/public-addresses.md) | Public download addresses and development exception |
 | [`spec/v1/http.md`](spec/v1/http.md) | Discovery and publication over HTTPS |
 | [`spec/v1/attestation.md`](spec/v1/attestation.md) | Optional setup challenge and attestation exchange |
 
