@@ -9,6 +9,8 @@ manifest all change together.
 A memory-only code binds the player, expiry and immutable approval set.
 Reconnects reuse an unused code only for that player and unchanged set.
 A kick leaves the code redeemable. A restart loses it.
+While enabled, the plugin replaces displayed codes in Paper logs with
+`[REDACTED]`, including codes in disconnect messages.
 
 Publication, issuance and redemption share a lock. Redemption checks expiry
 and membership in both the issued and current sets, then consumes the code

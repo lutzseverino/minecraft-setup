@@ -24,7 +24,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.plugin.Plugin;
 
 final class PluginRuntime implements AutoCloseable {
   private final SetupPublisherSettings settings;
@@ -47,7 +47,7 @@ final class PluginRuntime implements AutoCloseable {
   }
 
   static PluginRuntime start(
-      JavaPlugin plugin,
+      Plugin plugin,
       SetupPublisherSettings settings,
       CachedManifestSnapshotProvider manifests,
       Runnable stopPrevious)

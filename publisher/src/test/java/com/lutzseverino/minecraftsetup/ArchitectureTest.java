@@ -1,5 +1,7 @@
 package com.lutzseverino.minecraftsetup;
 
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -73,4 +75,13 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage("..infrastructure..");
+
+  @ArchTest
+  static final ArchRule EXAMPLE_MANIFEST_ONLY_ON_STARTUP =
+      methods()
+          .that()
+          .haveName("saveBundledManifestIfMissing")
+          .should()
+          .onlyBeCalled()
+          .byMethodsThat(name("onEnable"));
 }
