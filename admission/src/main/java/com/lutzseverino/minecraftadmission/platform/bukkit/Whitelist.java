@@ -5,7 +5,7 @@ import com.lutzseverino.minecraftadmission.domain.Records.Person;
 import java.util.*;
 import org.bukkit.Server;
 
-public record Whitelist(Server server, Messages messages) implements Admission.Mirror {
+public record Whitelist(Server server, Messages messages) implements Admission.Players {
   public List<Person> entries() {
     return server.getWhitelistedPlayers().stream()
         .map(p -> new Person(p.getUniqueId(), Objects.requireNonNullElse(p.getName(), "unknown")))
@@ -13,17 +13,12 @@ public record Whitelist(Server server, Messages messages) implements Admission.M
   }
 
   @Override
-  public void add(Person member) {
-    // On an offline server a name lookup constructs a named profile even without player data.
-    var player = server.getOfflinePlayer(member.name());
-    if (!player.getUniqueId().equals(member.id()) || !member.name().equals(player.getName()))
-      throw new IllegalStateException("Whitelist profile mismatch for " + member.name());
-    player.setWhitelisted(true);
-  }
-
-  @Override
-  public void remove(Person player) {
-    server.getOfflinePlayer(player.id()).setWhitelisted(false);
+  public void removeFromWhitelist(Person player) {
+    var entry = server.getOfflinePlayer(player.id());
+    entry.setWhitelisted(false);
+    // Paper only logs a failed save, so read the file back before trusting the removal.
+    server.reloadWhitelist();
+    if (entry.isWhitelisted()) throw new IllegalStateException("Could not remove " + player.name());
   }
 
   @Override

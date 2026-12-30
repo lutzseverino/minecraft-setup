@@ -1,43 +1,67 @@
 package com.lutzseverino.minecraftadmission.bootstrap;
 
+import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
 import com.lutzseverino.minecraftadmission.application.*;
 import com.lutzseverino.minecraftadmission.infrastructure.*;
 import com.lutzseverino.minecraftadmission.platform.bukkit.*;
 import java.io.IOException;
 import java.nio.file.*;
+import java.util.Map;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.*;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MinecraftAdmissionPlugin extends JavaPlugin {
   @Override
   public void onEnable() {
+    Messages messages = null;
     String stage = "enable the whitelist";
     try {
       getServer().setWhitelist(true);
+      stage = "verify offline mode";
       if (getServer().getOnlineMode())
         throw new IllegalArgumentException(
             "MinecraftAdmission requires offline mode (online-mode=false)");
       stage = "load config.yml and messages.catalog";
       saveDefaultConfig();
       var directory = getDataFolder().toPath().toRealPath();
-      var messages = loadMessages(directory);
+      messages = loadMessages(directory);
       var whitelist = new Whitelist(getServer(), messages);
       stage = "load admission.json";
       var file = new RecordFile(directory.resolve("admission.json"));
       var admission = new Admission(file.load(), file, whitelist, System::currentTimeMillis);
-      stage = "synchronize the whitelist";
-      admission.reconcile(whitelist.entries());
+      stage = "empty the whitelist";
+      admission.clearWhitelist(whitelist.entries());
       stage = "register admission and AuthMe listeners";
       var manager = getServer().getPluginManager();
-      var auth = new AuthMeAdapter(manager);
+      var auth = new AuthMeAdapter(this);
       var listener = new AdmissionListener(admission, auth, messages);
-      auth.register(this, listener);
+      auth.register(listener);
       manager.registerEvents(listener, this);
       getCommand("invite").setExecutor(new InviteCommand(new Commands(admission), auth, messages));
     } catch (Exception | LinkageError failure) {
-      getLogger().severe("Could not " + stage + ": " + failure.getMessage());
-      getServer().getPluginManager().disablePlugin(this);
+      HandlerList.unregisterAll(this);
+      getServer().getPluginManager().registerEvents(new Refusal(messages), this);
+      getLogger()
+          .severe(
+              "Could not "
+                  + stage
+                  + ": "
+                  + failure.toString().lines().findFirst().orElseThrow()
+                  + ". Nobody can join until you fix this and restart the server.");
+    }
+  }
+
+  public record Refusal(Messages messages) implements Listener {
+    public Refusal {
+      if (messages == null) messages = new Messages(MessageCatalogReader.bundled());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void verify(ProfileWhitelistVerifyEvent event) {
+      event.setWhitelisted(false);
+      event.kickMessage(messages.render("invite.unavailable", null, Map.of()));
     }
   }
 

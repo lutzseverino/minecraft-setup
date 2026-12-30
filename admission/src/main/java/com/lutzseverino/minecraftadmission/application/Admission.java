@@ -12,23 +12,21 @@ public final class Admission {
     void save(Records records) throws IOException;
   }
 
-  public interface Mirror {
-    void add(Person member);
-
-    void remove(Person player);
+  public interface Players {
+    void removeFromWhitelist(Person player);
 
     void kick(Person player);
   }
 
   private final Store store;
-  private final Mirror mirror;
+  private final Players players;
   private final LongSupplier clock;
   // Only the server thread writes. Login and configuration read immutable snapshots.
   private volatile Records records;
 
-  public Admission(Records initial, Store store, Mirror mirror, LongSupplier clock) {
+  public Admission(Records initial, Store store, Players players, LongSupplier clock) {
     this.store = store;
-    this.mirror = mirror;
+    this.players = players;
     this.clock = clock;
     this.records = initial;
     var names = new HashSet<String>();
@@ -87,22 +85,12 @@ public final class Admission {
     }
   }
 
-  public void reconcile(Collection<Person> whitelist) throws IOException {
+  public void clearWhitelist(Collection<Person> entries) throws IOException {
+    if (entries.isEmpty()) return;
     var change = new Change();
-    var missing = new HashSet<>(records.members().keySet());
-    var extra = new ArrayList<Person>();
-    for (var player : whitelist) {
-      var member = records.members().get(player.id());
-      if (member != null && member.player().equals(player)) {
-        missing.remove(player.id());
-        continue;
-      }
-      extra.add(player);
-      change.record("whitelist-removed", Records.CONSOLE, player, null);
-    }
-    if (!extra.isEmpty()) change.commit();
-    extra.forEach(mirror::remove);
-    for (var id : missing) mirror.add(records.members().get(id).player());
+    for (var player : entries) change.record("whitelist-removed", Records.CONSOLE, player, null);
+    change.commit();
+    entries.forEach(players::removeFromWhitelist);
   }
 
   void revoke(Person player, Person actor) throws IOException {
@@ -110,19 +98,19 @@ public final class Admission {
     change.end(player, actor);
     change.record("revoked", actor, player, null);
     change.commit();
-    eject(player);
+    players.kick(player);
   }
 
-  private void eject(Person player) {
-    mirror.remove(player);
-    mirror.kick(player);
+  String proofRefusal(UUID id, Invitation proof) {
+    String denied = refusal(id);
+    if (denied != null) return denied;
+    return proof != null && records.invitations().get(id) == proof ? null : "invite.required";
   }
 
   String login(UUID id, Invitation proof) {
-    String denied = refusal(id);
-    if (denied != null) return denied;
     if (records.members().containsKey(id)) return null;
-    if (proof == null || records.invitations().get(id) != proof) return "invite.required";
+    String denied = proofRefusal(id, proof);
+    if (denied != null) return denied;
     var change = new Change();
     change.invitations.remove(id);
     var player = proof.player();
@@ -142,8 +130,7 @@ public final class Admission {
     } catch (IOException e) {
       return "invite.unavailable";
     }
-    if (source != null) eject(source);
-    mirror.add(player);
+    if (source != null) players.kick(source);
     return "invite.accepted";
   }
 }

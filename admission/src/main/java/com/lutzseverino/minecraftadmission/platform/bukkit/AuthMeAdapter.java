@@ -2,76 +2,115 @@ package com.lutzseverino.minecraftadmission.platform.bukkit;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.plugin.PluginManager;
 
 public final class AuthMeAdapter {
+  private final Plugin owner;
   private final Plugin authMe;
-  private final Class<? extends Event> login;
-  private final Method player;
-  private final Method instance;
+  private final PlayerEvent login;
+  private final PlayerEvent registration;
+  private final Object api;
   private final Method authenticated;
+  private final Method unregister;
 
-  public AuthMeAdapter(PluginManager manager) {
-    authMe = manager.getPlugin("AuthMe");
+  public AuthMeAdapter(Plugin owner) {
+    this.owner = owner;
+    authMe = owner.getServer().getPluginManager().getPlugin("AuthMe");
     if (authMe == null || !authMe.isEnabled()) {
       throw new IllegalArgumentException(
           "MinecraftAdmission requires AuthMe 6 installed and enabled");
     }
     try {
       var loader = authMe.getClass().getClassLoader();
-      login = loader.loadClass("fr.xephi.authme.events.LoginEvent").asSubclass(Event.class);
-      player = login.getMethod("getPlayer");
-      var api = loader.loadClass("fr.xephi.authme.api.v3.AuthMeApi");
-      instance = api.getMethod("getInstance");
-      authenticated = api.getMethod("isAuthenticated", Player.class);
-      if (!Player.class.isAssignableFrom(player.getReturnType())
-          || Modifier.isStatic(player.getModifiers())
-          || !Modifier.isStatic(instance.getModifiers())
-          || !api.isInstance(instance.invoke(null))
+      login = PlayerEvent.load(loader, "LoginEvent");
+      registration = PlayerEvent.load(loader, "RegisterEvent");
+      var type = loader.loadClass("fr.xephi.authme.api.v3.AuthMeApi");
+      var instance = type.getMethod("getInstance");
+      authenticated = type.getMethod("isAuthenticated", Player.class);
+      unregister = type.getMethod("forceUnregister", Player.class);
+      if (!Modifier.isStatic(instance.getModifiers()))
+        throw new NoSuchMethodException("AuthMeApi.getInstance");
+      api = instance.invoke(null);
+      if (!type.isInstance(api)
           || authenticated.getReturnType() != boolean.class
-          || Modifier.isStatic(authenticated.getModifiers())) {
+          || Modifier.isStatic(authenticated.getModifiers())
+          || unregister.getReturnType() != void.class
+          || Modifier.isStatic(unregister.getModifiers())) {
         throw new NoSuchMethodException("Unexpected AuthMe signature");
       }
     } catch (ReflectiveOperationException | LinkageError | ClassCastException ex) {
       throw new IllegalArgumentException(
-          "MinecraftAdmission requires AuthMe 6 LoginEvent and AuthMeApi v3 isAuthenticated(Player)",
+          "MinecraftAdmission requires AuthMe 6 LoginEvent, RegisterEvent and AuthMeApi v3 isAuthenticated(Player) and forceUnregister(Player)",
           ex);
     }
   }
 
-  public void register(Plugin owner, AdmissionListener listener) {
-    owner
-        .getServer()
-        .getPluginManager()
-        .registerEvent(
-            login,
-            listener,
-            EventPriority.LOWEST,
-            (ignored, event) -> {
-              Player connected = null;
-              if (login.isInstance(event) && !event.isAsynchronous()) {
+  private record PlayerEvent(Class<? extends Event> type, Method player) {
+    static PlayerEvent load(ClassLoader loader, String name) throws ReflectiveOperationException {
+      var type = loader.loadClass("fr.xephi.authme.events." + name).asSubclass(Event.class);
+      var player = type.getMethod("getPlayer");
+      if (!Player.class.isAssignableFrom(player.getReturnType())
+          || Modifier.isStatic(player.getModifiers()))
+        throw new NoSuchMethodException(name + ".getPlayer");
+      return new PlayerEvent(type, player);
+    }
+
+    void register(Plugin owner, AdmissionListener listener, Consumer<Player> handle) {
+      owner
+          .getServer()
+          .getPluginManager()
+          .registerEvent(
+              type,
+              listener,
+              EventPriority.LOWEST,
+              (ignored, event) -> {
+                if (!type.isInstance(event) || event.isAsynchronous()) return;
+                Player connected;
                 try {
                   connected = (Player) player.invoke(event);
                 } catch (ReflectiveOperationException | LinkageError ex) {
-                  // A missing connection is handled by the same refusal as a failed API check.
+                  owner
+                      .getLogger()
+                      .warning("Could not read the player from AuthMe " + type.getSimpleName());
+                  return;
                 }
-              }
-              listener.login(connected);
-            },
-            owner);
+                if (connected != null) handle.accept(connected);
+              },
+              owner);
+    }
+  }
+
+  public void register(AdmissionListener listener) {
+    login.register(owner, listener, listener::login);
+    registration.register(owner, listener, listener::registered);
   }
 
   public boolean authenticated(Player candidate) {
     try {
       return authMe.isEnabled()
           && authMe.getServer().getPlayer(candidate.getUniqueId()) == candidate
-          && Boolean.TRUE.equals(authenticated.invoke(instance.invoke(null), candidate));
+          && Boolean.TRUE.equals(authenticated.invoke(api, candidate));
     } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
       return false;
+    }
+  }
+
+  public void unregister(Player player) {
+    try {
+      unregister.invoke(api, player);
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+      owner
+          .getLogger()
+          .warning(
+              "Could not remove the new AuthMe account for "
+                  + player.getName()
+                  + ". Run authme unregister "
+                  + player.getName()
+                  + " in the console.");
     }
   }
 }

@@ -2,11 +2,19 @@ package com.lutzseverino.minecraftadmission;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.destroystokyo.paper.event.profile.ProfileWhitelistVerifyEvent;
+import com.destroystokyo.paper.profile.PlayerProfile;
 import com.lutzseverino.minecraftadmission.application.*;
+import com.lutzseverino.minecraftadmission.bootstrap.MinecraftAdmissionPlugin.Refusal;
 import com.lutzseverino.minecraftadmission.domain.*;
 import com.lutzseverino.minecraftadmission.domain.Records.*;
+import com.lutzseverino.minecraftadmission.infrastructure.MessageCatalogReader;
 import com.lutzseverino.minecraftadmission.infrastructure.RecordFile;
+import com.lutzseverino.minecraftadmission.platform.bukkit.AdmissionListener;
+import com.lutzseverino.minecraftadmission.platform.bukkit.Messages;
+import com.lutzseverino.minecraftadmission.platform.bukkit.Whitelist;
 import java.io.*;
+import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.nio.file.*;
 import java.nio.file.attribute.*;
@@ -15,10 +23,12 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.*;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Server;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class AdmissionTest implements Admission.Mirror, Commands.Reply {
+class AdmissionTest implements Admission.Players, Commands.Reply {
   final Person alex = Person.offline("Alex");
   final Set<Person> whitelist = new HashSet<>();
   final List<Person> kicked = new ArrayList<>();
@@ -40,11 +50,7 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
   String code;
   List<String> messages = new ArrayList<>();
 
-  public void add(Person p) {
-    whitelist.add(p);
-  }
-
-  public void remove(Person p) {
+  public void removeFromWhitelist(Person p) {
     whitelist.remove(p);
   }
 
@@ -78,8 +84,19 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
         alex.id(), connection, connection, () -> true, () -> sessions.answer(connection, input));
   }
 
+  final List<String> events = new ArrayList<>();
+
+  String login(Person player, InetSocketAddress address, boolean authenticated) {
+    return sessions.login(player.id(), address, authenticated, events::add);
+  }
+
+  void registered(Person player, InetSocketAddress address) {
+    sessions.registered(
+        player.id(), address, events::add, () -> events.add("unregister " + player.name()));
+  }
+
   String login() {
-    return sessions.login(alex.id(), socket, true);
+    return login(alex, socket, true);
   }
 
   @Test
@@ -92,12 +109,101 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
     assertNull(configure(socket, secret));
     assertTrue(whitelist.isEmpty());
     assertTrue(saved.members().isEmpty());
-    assertEquals("invite.required", sessions.login(alex.id(), socket, false));
+    assertEquals("invite.required", login(alex, socket, false));
     assertNull(configure(socket, secret));
     assertEquals("invite.accepted", login());
     assertTrue(saved.invitations().isEmpty());
-    assertEquals(Set.of(alex), whitelist);
+    assertTrue(whitelist.isEmpty());
+    assertNull(service.refusal(alex.id()));
     assertNull(login());
+  }
+
+  @Test
+  void onlyTheRegisteringConnectionCanLoseItsNewAccount() {
+    var other = new InetSocketAddress("127.0.0.1", 10002);
+    var secret = create();
+    assertNull(configure(socket, secret));
+    registered(alex, socket);
+    assertNull(configure(other, secret));
+    sessions.quit(alex.id(), other);
+    assertTrue(events.isEmpty());
+    assertEquals("invite.required", login(alex, socket, false));
+    assertEquals(List.of("invite.required", "unregister Alex"), events);
+  }
+
+  @Test
+  void cancellationAfterRegistrationKicksBeforeUnregisteringOnce() {
+    assertNull(configure(socket, create()));
+    registered(alex, socket);
+    assertTrue(events.isEmpty());
+    run(console, "cancel Alex");
+    assertEquals("invite.required", login());
+    sessions.quit(alex.id(), socket);
+    assertEquals(List.of("invite.required", "unregister Alex"), events);
+  }
+
+  @Test
+  void registrationAfterCancellationIsRemovedEvenIfTheInvitationWasReplaced() {
+    assertNull(configure(socket, create()));
+    run(console, "cancel Alex");
+    create();
+    registered(alex, socket);
+    assertEquals(List.of("invite.required", "unregister Alex"), events);
+    assertTrue(saved.invitations().containsKey(alex.id()));
+  }
+
+  @Test
+  void lateRegistrationAfterRefusedLoginIsRemovedOffline() {
+    assertNull(configure(socket, create()));
+    run(console, "cancel Alex");
+    assertEquals("invite.required", login());
+    sessions.quit(alex.id(), socket);
+    registered(alex, null);
+    assertEquals(List.of("invite.required", "unregister Alex"), events);
+  }
+
+  @Test
+  void refusalLeavesAnExistingAccountAlone() {
+    member();
+    run(console, "revoke Alex");
+    assertNull(configure(socket, create()));
+    run(console, "cancel Alex");
+    assertEquals("invite.required", login());
+    sessions.quit(alex.id(), socket);
+    assertEquals(List.of("invite.required"), events);
+  }
+
+  @Test
+  void quitCleansUpEvenIfCloseRanFirstAndTheCodeCanBeUsedAgain() {
+    var secret = create();
+    var open = new AtomicBoolean(true);
+    assertNull(
+        sessions.configure(
+            alex.id(), socket, socket, open::get, () -> sessions.answer(socket, secret)));
+    registered(alex, socket);
+    open.set(false);
+    sessions.closed();
+    sessions.quit(alex.id(), socket);
+    assertEquals(List.of("unregister Alex"), events);
+    assertNull(configure(socket, secret));
+    registered(alex, socket);
+    assertEquals("invite.accepted", login());
+    sessions.quit(alex.id(), socket);
+    assertEquals(List.of("unregister Alex"), events);
+  }
+
+  @Test
+  void acceptanceProtectsTheAccountFromLateRegistrationAndAnotherConnectionsQuit() {
+    var secret = create();
+    var other = new InetSocketAddress("127.0.0.1", 10002);
+    assertNull(configure(socket, secret));
+    assertNull(configure(other, secret));
+    registered(alex, other);
+    assertEquals("invite.accepted", login());
+    sessions.quit(alex.id(), other);
+    sessions.quit(alex.id(), socket);
+    registered(alex, null);
+    assertTrue(events.isEmpty());
   }
 
   final Commands.Access issuer = new Commands.Access(Person.offline("Ivy"), true, true, false);
@@ -107,8 +213,10 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
   void expiresAtSevenDaysAndOldProofCannotConsumeAReplacement() {
     String first = create();
     assertNull(configure(socket, first));
+    registered(alex, socket);
     now += Duration.ofDays(7).toMillis();
     assertEquals("invite.expired", login());
+    assertEquals(List.of("invite.expired", "unregister Alex"), events);
     assertEquals("invite.expired", configure(socket, first));
     assertEquals("invite.list-empty", run(console, "list"));
     String second = create();
@@ -139,7 +247,7 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
               sessions.answer(socket, "wrong");
             }));
     assertNull(configure(socket, secret));
-    assertEquals("invite.required", sessions.login(alex.id(), other, true));
+    assertEquals("invite.required", login(alex, other, true));
     sessions.quit(alex.id(), socket);
     assertEquals("invite.required", login());
     var open = new AtomicBoolean(true);
@@ -229,14 +337,15 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
     now += 5000;
     recover();
     run(manager, "cancel Alice");
-    assertEquals(Set.of(alex), whitelist);
+    assertTrue(saved.members().containsKey(alex.id()));
     recover();
     now += Duration.ofDays(7).toMillis();
-    assertEquals("invite.expired", sessions.login(alice.id(), socket, true));
-    assertEquals(Set.of(alex), whitelist);
+    assertEquals("invite.expired", login(alice, socket, true));
+    assertTrue(saved.members().containsKey(alex.id()));
     recover();
-    assertEquals("invite.accepted", sessions.login(alice.id(), socket, true));
-    assertEquals(Set.of(alice), whitelist);
+    assertEquals("invite.accepted", login(alice, socket, true));
+    assertEquals(Set.of(alice.id()), saved.members().keySet());
+    assertTrue(whitelist.isEmpty());
     assertEquals(List.of(alex), kicked);
     assertEquals(new Membership(alice, issuer.actor(), start), saved.members().get(alice.id()));
     assertEquals("recovered", saved.audit().getLast().action());
@@ -247,8 +356,10 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
   void revokingSourceInvalidatesAnOutstandingProof() {
     member();
     recover();
+    registered(alice, socket);
     run(manager, "revoke Alex");
-    assertEquals("invite.required", sessions.login(alice.id(), socket, true));
+    assertEquals("invite.required", login(alice, socket, true));
+    assertEquals(List.of("invite.required", "unregister Alice"), events);
     assertTrue(whitelist.isEmpty());
     assertTrue(saved.invitations().isEmpty());
   }
@@ -259,7 +370,9 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
     fail = true;
     assertEquals("common.unexpected-error", run(console, "cancel Alex"));
     assertNull(configure(socket, secret));
+    registered(alex, socket);
     assertEquals("invite.unavailable", login());
+    assertEquals(List.of("invite.unavailable", "unregister Alex"), events);
     assertTrue(whitelist.isEmpty());
     assertEquals(1, saved.audit().size());
     fail = false;
@@ -267,21 +380,25 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
     assertEquals("invite.accepted", login());
     fail = true;
     assertEquals("common.unexpected-error", run(console, "revoke Alex"));
-    assertEquals(Set.of(alex), whitelist);
+    assertTrue(saved.members().containsKey(alex.id()));
     assertTrue(kicked.isEmpty());
     assertNull(login());
   }
 
   @Test
-  void mirrorRepairsAreAudited() throws Exception {
+  void startupAuditsEveryEntryBeforeEmptyingTheWhitelist() throws Exception {
     member();
-    whitelist.clear();
-    whitelist.add(alice);
-    whitelist.add(issuer.actor());
-    service.reconcile(whitelist);
-    assertEquals(Set.of(alex), whitelist);
+    var entries = Set.of(alex, alice, issuer.actor());
+    whitelist.addAll(entries);
+    fail = true;
+    assertThrows(IOException.class, () -> service.clearWhitelist(entries));
+    assertEquals(entries, whitelist);
+    fail = false;
+    service.clearWhitelist(entries);
+    assertTrue(whitelist.isEmpty());
+    assertNull(service.refusal(alex.id()));
     assertEquals(
-        Set.of(alice, issuer.actor()),
+        entries,
         saved.audit().stream()
             .filter(a -> a.action().equals("whitelist-removed"))
             .map(Audit::player)
@@ -314,6 +431,86 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
     assertNull(configure(socket, code));
     assertEquals("invite.accepted", login());
     assertEquals(alex, file.load().members().get(alex.id()).player());
+  }
+
+  @Test
+  void anUnsavedWhitelistRemovalFailsTheStart() {
+    var file = new HashSet<>(Set.of(alex.id()));
+    var memory = new HashSet<>(file);
+    var writable = new AtomicBoolean();
+    var loader = Server.class.getClassLoader();
+    var entry =
+        Proxy.newProxyInstance(
+            loader,
+            new Class<?>[] {OfflinePlayer.class},
+            (proxy, method, args) -> {
+              if (method.getName().equals("isWhitelisted")) return memory.contains(alex.id());
+              assertEquals("setWhitelisted", method.getName());
+              memory.remove(alex.id());
+              if (writable.get()) file.remove(alex.id());
+              return null;
+            });
+    var server =
+        (Server)
+            Proxy.newProxyInstance(
+                loader,
+                new Class<?>[] {Server.class},
+                (proxy, method, args) -> {
+                  if (method.getName().equals("getOfflinePlayer")) return entry;
+                  assertEquals("reloadWhitelist", method.getName());
+                  memory.clear();
+                  memory.addAll(file);
+                  return null;
+                });
+    var players = new Whitelist(server, null);
+    assertThrows(IllegalStateException.class, () -> players.removeFromWhitelist(alex));
+    writable.set(true);
+    assertDoesNotThrow(() -> players.removeFromWhitelist(alex));
+    assertTrue(file.isEmpty());
+  }
+
+  ProfileWhitelistVerifyEvent verification(Person person, boolean listed, boolean op) {
+    var profile =
+        (PlayerProfile)
+            Proxy.newProxyInstance(
+                PlayerProfile.class.getClassLoader(),
+                new Class<?>[] {PlayerProfile.class},
+                (proxy, method, args) -> person.id());
+    return new ProfileWhitelistVerifyEvent(profile, true, listed, op, null);
+  }
+
+  @Test
+  void failedStartRefusesEvenMembersWhitelistedPlayersAndOperators(@TempDir Path dir)
+      throws Exception {
+    member();
+    var catalog = Files.readString(Path.of("src/main/resources/messages.json"));
+    var configured =
+        new Messages(
+            MessageCatalogReader.read(
+                Files.writeString(
+                    dir.resolve("messages.json"),
+                    catalog.replace("Admission is unavailable.", "Closed."))));
+    var returning = verification(alex, false, false);
+    new AdmissionListener(service, null, configured).verify(returning);
+    assertTrue(returning.isWhitelisted());
+
+    var path = Files.writeString(dir.resolve("admission.json"), "{");
+    assertThrows(IOException.class, new RecordFile(path)::load);
+    var refusal = new Refusal(configured);
+    for (var event :
+        List.of(
+            returning,
+            verification(alice, true, false),
+            verification(manager.actor(), true, true))) {
+      refusal.verify(event);
+      assertFalse(event.isWhitelisted());
+      assertTrue(event.kickMessage().toString().contains("Closed."));
+    }
+    assertEquals("{", Files.readString(path));
+
+    new Refusal(null).verify(returning);
+    assertTrue(
+        returning.kickMessage().toString().contains("Admission is unavailable. Try again later."));
   }
 
   @Test
@@ -352,7 +549,7 @@ class AdmissionTest implements Admission.Mirror, Commands.Reply {
       sessions.answer(socket, secret);
       assertEquals("invite.code-invalid", second.get());
       assertNull(first.get());
-      assertEquals("invite.required", sessions.login(alex.id(), other, true));
+      assertEquals("invite.required", login(alex, other, true));
       assertEquals("invite.accepted", login());
     }
   }

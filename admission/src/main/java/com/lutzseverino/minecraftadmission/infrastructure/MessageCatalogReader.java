@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lutzseverino.minecraftadmission.config.MessageCatalog;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -16,12 +17,25 @@ public final class MessageCatalogReader {
 
   public static MessageCatalog read(Path path) throws IOException {
     var mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-    var root = mapper.readTree(path.toFile());
-    // The bundled English catalog defines the required keys, surfaces and arguments.
-    JsonNode required;
+    return read(mapper.readTree(path.toFile()), bundledRoot());
+  }
+
+  public static MessageCatalog bundled() {
+    var root = bundledRoot();
+    return read(root, root);
+  }
+
+  private static JsonNode bundledRoot() {
     try (var input = MessageCatalogReader.class.getResourceAsStream("/messages.json")) {
-      required = mapper.readTree(input).required("messages");
+      return new ObjectMapper().readTree(input);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
+  }
+
+  private static MessageCatalog read(JsonNode root, JsonNode bundled) {
+    // The bundled English catalog defines the required keys, surfaces and arguments.
+    var required = bundled.required("messages");
     var locales = new HashSet<String>();
     if (!root.path("locales").isArray()) throw invalid("locales");
     for (JsonNode locale : root.path("locales")) {

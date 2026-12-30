@@ -2,7 +2,7 @@ name: MinecraftAdmission
 version: '${project.version}'
 main: com.lutzseverino.minecraftadmission.bootstrap.MinecraftAdmissionPlugin
 api-version: '1.21.11'
-depend: [AuthMe]
+softdepend: [AuthMe]
 author: lutzseverino
 description: Invitation-based membership for offline servers.
 commands:

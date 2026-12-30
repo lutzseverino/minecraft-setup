@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 public final class Sessions {
   private final Admission admission;
@@ -21,6 +22,10 @@ public final class Sessions {
   private record Proof(Invitation invitation, BooleanSupplier connected) {}
 
   private final Map<Key, Proof> proofs = new ConcurrentHashMap<>();
+
+  // Only the main thread handles AuthMe and quit. A close event can discard a
+  // disconnected proof before quit, but must leave its account for quit to clean up.
+  private final Map<Key, Runnable> registrations = new HashMap<>();
 
   public Sessions(Admission admission) {
     this(admission, Duration.ofMinutes(2));
@@ -79,14 +84,42 @@ public final class Sessions {
     proofs.values().removeIf(p -> !p.connected().getAsBoolean());
   }
 
-  public void quit(UUID id, SocketAddress address) {
-    proofs.remove(new Key(id, address));
+  private static Invitation usable(Proof proof) {
+    return proof != null && proof.connected().getAsBoolean() ? proof.invitation() : null;
   }
 
-  public String login(UUID id, SocketAddress address, boolean authenticated) {
-    var proof = proofs.remove(new Key(id, address));
-    if (!authenticated) return "invite.required";
-    return admission.login(
-        id, proof != null && proof.connected().getAsBoolean() ? proof.invitation() : null);
+  public void registered(
+      UUID id, SocketAddress address, Consumer<String> kick, Runnable unregister) {
+    if (admission.snapshot().members().containsKey(id)) return;
+    var key = new Key(id, address);
+    String denied = admission.proofRefusal(id, usable(proofs.get(key)));
+    if (denied == null) {
+      registrations.put(key, unregister);
+      return;
+    }
+    proofs.remove(key);
+    if (address != null) kick.accept(denied);
+    finish(id, unregister);
+  }
+
+  public void quit(UUID id, SocketAddress address) {
+    var key = new Key(id, address);
+    proofs.remove(key);
+    finish(id, registrations.remove(key));
+  }
+
+  private void finish(UUID id, Runnable unregister) {
+    if (unregister != null && !admission.snapshot().members().containsKey(id)) unregister.run();
+  }
+
+  public String login(
+      UUID id, SocketAddress address, boolean authenticated, Consumer<String> kick) {
+    var key = new Key(id, address);
+    var proof = proofs.remove(key);
+    var unregister = registrations.remove(key);
+    String result = authenticated ? admission.login(id, usable(proof)) : "invite.required";
+    if (result != null && !result.equals("invite.accepted")) kick.accept(result);
+    finish(id, unregister);
+    return result;
   }
 }

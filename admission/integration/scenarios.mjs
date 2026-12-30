@@ -86,23 +86,19 @@ function welcomed(world, guest, name, locale = "en_GB") {
   );
 }
 
-function whitelist(world) {
-  return JSON.parse(readFileSync(join(world.dir, "whitelist.json"), "utf8"));
-}
-
-async function mirrored(world, names) {
-  const expected = [...names].sort();
-  let actual;
-  for (let i = 0; i < 20; i++) {
-    actual = whitelist(world)
-      .map((entry) => entry.name)
-      .sort();
-    if (JSON.stringify(actual) === JSON.stringify(expected)) break;
-    await delay(100);
+function members(world, names) {
+  const { members } = JSON.parse(
+    readFileSync(join(world.data, "admission.json"), "utf8"),
+  );
+  assert.deepEqual(Object.keys(members).sort(), names.map(offlineId).sort());
+  for (const name of names) {
+    const id = offlineId(name);
+    assert.deepEqual(members[id].player, { id, name });
   }
-  assert.deepEqual(actual, expected);
-  for (const { name, uuid } of whitelist(world))
-    assert.equal(uuid, offlineId(name));
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(world.dir, "whitelist.json"), "utf8")),
+    [],
+  );
 }
 
 async function join_(world, name, command = `create ${name}`) {
@@ -115,6 +111,13 @@ async function join_(world, name, command = `create ${name}`) {
 }
 
 async function gate(world) {
+  async function manage(action, player, key) {
+    await world.server.command(
+      `invite ${action} ${player}`,
+      new RegExp(RegExp.escape(text(world, key, { player }))),
+    );
+  }
+
   await check("an uninvited name is refused before configuration", () =>
     visit(world, "Stranger", async (guest) => {
       await refused(world, guest, "invite.required");
@@ -128,7 +131,7 @@ async function gate(world) {
       await refused(world, guest, "invite.code-invalid", "en_GB");
       assert.equal(guest.joined, undefined);
     });
-    await mirrored(world, []);
+    members(world, []);
   });
   await check("two connections with one name cannot share a proof", () =>
     visit(world, "Invited", async (squatter) => {
@@ -144,25 +147,24 @@ async function gate(world) {
     visit(world, "Invited", async (guest) => {
       await enter(world, guest, value);
       await guest.prompt("/register", 1);
-      await mirrored(world, []);
-      world.server.send("invite cancel Invited");
-      await delay(500);
-      guest.command(`register ${password} ${password}`);
+      members(world, []);
+      await manage("cancel", "Invited", "invite.cancelled");
+      guest.command("register Squatter91 Squatter91");
       // The setup gate runs later in the same event and must stay silent.
       await refused(world, guest, "invite.required", "en_GB");
     }),
   );
   value = await invite(world, "create Invited");
   await check(
-    "a valid code admits at login, then the setup gate runs",
+    "a new invitation allows fresh registration before the setup gate",
     async () => {
       await visit(world, "Invited", async (guest) => {
         await enter(world, guest, value.toLowerCase().replaceAll("-", " "));
-        await login(guest);
+        await register(guest);
         await welcomed(world, guest, "Invited");
         assert.match((await guest.kick()).text, challenge);
       });
-      await mirrored(world, ["Invited"]);
+      members(world, ["Invited"]);
     },
   );
   await check("a member is not asked again", () =>
@@ -172,6 +174,27 @@ async function gate(world) {
       assert.equal(guest.dialogs.length, 0);
     }),
   );
+  await check("cancellation preserves an existing password", async () => {
+    await join_(world, "Returning");
+    await manage("revoke", "Returning", "invite.revoked");
+    const cancelled = await invite(world, "create Returning");
+    await visit(world, "Returning", async (guest) => {
+      await enter(world, guest, cancelled);
+      await guest.prompt("/login", 1);
+      await manage("cancel", "Returning", "invite.cancelled");
+      guest.command(`login ${password}`);
+      await refused(world, guest, "invite.required", "en_GB");
+    });
+    members(world, ["Invited"]);
+    const next = await invite(world, "create Returning");
+    await visit(world, "Returning", async (guest) => {
+      await enter(world, guest, next);
+      await login(guest);
+      await welcomed(world, guest, "Returning");
+      assert.match((await guest.kick()).text, challenge);
+    });
+    members(world, ["Invited", "Returning"]);
+  });
 }
 
 async function people(world) {
@@ -247,12 +270,12 @@ async function people(world) {
             friend.command("invite revoke Owner");
             await delay(700);
             assert.equal(owner.disconnect, undefined);
-            await mirrored(world, ["Owner", "Friend"]);
+            members(world, ["Owner", "Friend"]);
           });
           await check("revocation kicks at once", async () => {
             owner.command("invite revoke Friend");
             await refused(world, friend, "invite.membership-revoked", "ca_ES");
-            await mirrored(world, ["Owner"]);
+            members(world, ["Owner"]);
           });
         },
         "ca_ES",
@@ -274,13 +297,13 @@ async function people(world) {
             "invite.code-issued",
             { player: "NewName" },
           );
-          await mirrored(world, ["Owner", "OldName"]);
+          members(world, ["Owner", "OldName"]);
           await visit(world, "NewName", async (renamed) => {
             await enter(world, renamed, secret);
             await sign(renamed, 2);
             await welcomed(world, renamed, "NewName");
             await old.kick();
-            await mirrored(world, ["Owner", "NewName"]);
+            members(world, ["Owner", "NewName"]);
           });
         });
         await visit(world, "OldName", (guest) =>
@@ -292,25 +315,28 @@ async function people(world) {
 }
 
 async function restart(world) {
-  await join_(world, "Member");
-  const pending = await invite(world, "create Pending");
-  await world.stop();
-  const list = join(world.dir, "whitelist.json");
-  writeFileSync(
-    list,
-    JSON.stringify([
-      ...whitelist(world),
-      { uuid: offlineId("Leftover"), name: "Leftover" },
-    ]),
-  );
-  await world.start();
-  await check("a restart keeps members and invitations", async () => {
-    await mirrored(world, ["Member"]);
-    await visit(world, "Member", async (guest) => {
+  function returningMember() {
+    return visit(world, "Member", async (guest) => {
       await login(guest);
       await guest.message("Successful login!");
       assert.equal(guest.dialogs.length, 0);
     });
+  }
+
+  await join_(world, "Member");
+  members(world, ["Member"]);
+  const pending = await invite(world, "create Pending");
+  await world.stop();
+  const list = join(world.dir, "whitelist.json");
+  const leftover = { uuid: offlineId("Leftover"), name: "Leftover" };
+  writeFileSync(
+    list,
+    JSON.stringify([leftover, { uuid: offlineId("Member"), name: "Member" }]),
+  );
+  await world.start();
+  await check("a restart keeps members and invitations", async () => {
+    members(world, ["Member"]);
+    await returningMember();
     await visit(world, "Leftover", (guest) =>
       refused(world, guest, "invite.required"),
     );
@@ -322,33 +348,51 @@ async function restart(world) {
   });
   await world.stop();
   const records = join(world.data, "admission.json");
-  await check("the records name inviters and hold no code", () => {
-    const saved = readFileSync(records, "utf8");
+  const saved = readFileSync(records, "utf8");
+  await check("the records audit both removals and hold no code", () => {
     assert.doesNotMatch(saved, code);
     assert.ok(!saved.includes(pending.replaceAll("-", "")));
-    for (const expected of ["whitelist-removed", "Leftover", "accepted"])
-      assert.ok(
-        saved.includes(expected),
-        `Expected ${expected} in the records`,
-      );
+    const { audit } = JSON.parse(saved);
+    assert.deepEqual(
+      audit
+        .filter((entry) => entry.action === "whitelist-removed")
+        .map((entry) => entry.player.name)
+        .sort(),
+      ["Leftover", "Member"],
+    );
+    assert.ok(audit.some((entry) => entry.action === "accepted"));
   });
   const damaged = '{"damaged": ';
   writeFileSync(records, damaged);
-  await world.start();
-  await check(
-    "damaged records leave members only, and the file alone",
-    async () => {
-      await visit(world, "Member", async (guest) => {
-        await login(guest);
-        await guest.message("Successful login!");
-      });
-      await visit(world, "Stranger", async (guest) => {
-        await guest.kick();
-        assert.equal(guest.joined, undefined);
-      });
-      assert.equal(readFileSync(records, "utf8"), damaged);
-    },
+  writeFileSync(list, JSON.stringify([leftover]));
+  writeFileSync(
+    join(world.dir, "ops.json"),
+    JSON.stringify([
+      {
+        uuid: offlineId("Operator"),
+        name: "Operator",
+        level: 4,
+        bypassesPlayerLimit: false,
+      },
+    ]),
   );
+  await world.start();
+  await check("damaged records refuse everyone and stay untouched", async () => {
+    world.server.send("invite create Stranger");
+    for (const name of ["Member", "Leftover", "Operator"]) {
+      await visit(world, name, (guest) =>
+        refused(world, guest, "invite.unavailable"),
+      );
+    }
+    await world.stop();
+    assert.equal(readFileSync(records, "utf8"), damaged);
+  });
+  writeFileSync(records, saved);
+  await world.start();
+  await check("restoring the records admits members again", async () => {
+    members(world, ["Member", "Pending"]);
+    await returningMember();
+  });
 }
 
 export const groups = {
