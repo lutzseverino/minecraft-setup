@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { fallbackDetections } from "@/config/setup-options";
+import { fallbackDetections, launcherOptions } from "@/config/setup-options";
+import { problemText } from "@/lib/problem";
 import {
   checkManualInstallation,
   detectLaunchers,
@@ -15,22 +16,27 @@ import {
   validateInstallation,
 } from "@/lib/tauri";
 import type {
-  DiagnosticBundle,
   InstallPlan,
-  InstallProgress,
+  InstallPlanRequest,
   LauncherDetection,
   LauncherKind,
   ManualCheck,
   PerformanceProfileId,
   ResolvedServerManifest,
   SavedServerEntry,
-  ValidationCheck,
+  SetupCodeResult,
   ValidationResult,
   WizardStepId,
 } from "@/lib/types";
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+type Report = Readonly<{ failed: boolean; detail: string }>;
+
+function mostRecentlyUsed(servers: SavedServerEntry[]) {
+  return servers.reduce<SavedServerEntry | undefined>(
+    (latest, server) =>
+      latest && latest.lastCheckedAt >= server.lastCheckedAt ? latest : server,
+    undefined,
+  );
 }
 
 export function useSetupWizard() {
@@ -51,16 +57,17 @@ export function useSetupWizard() {
   const [plan, setPlan] = useState<InstallPlan | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [isBuildingPlan, setIsBuildingPlan] = useState(false);
-  const [installProgress, setInstallProgress] =
-    useState<InstallProgress | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
   const [isInstalling, setIsInstalling] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] =
     useState<ValidationResult | null>(null);
-  const [diagnostics, setDiagnostics] = useState<DiagnosticBundle | null>(null);
+  const [codeResult, setCodeResult] = useState<SetupCodeResult | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
 
   const [manualResult, setManualResult] = useState<
-    (ManualCheck & { receipt?: ValidationCheck }) | null
+    (ManualCheck & { receipt?: SetupCodeResult }) | null
   >(null);
   const selected = resolvedServer?.documents.find((doc) =>
     doc.manifest.profiles.some((item) => item.id === profile),
@@ -78,11 +85,16 @@ export function useSetupWizard() {
 
   const refreshSavedServers = useCallback(async () => {
     try {
-      setSavedServers(await listSavedServers());
+      const servers = await listSavedServers();
+      setSavedServers(servers);
+      // Never replace what the player is typing.
+      setServerAddress(
+        (current) => current || (mostRecentlyUsed(servers)?.address ?? ""),
+      );
     } catch (error) {
-      setResolveError(errorMessage(error));
+      setResolveError(problemText(error, t));
     }
-  }, []);
+  }, [t]);
 
   const refreshDetections = useCallback(async () => {
     setLauncherError(null);
@@ -109,10 +121,10 @@ export function useSetupWizard() {
         return detected?.kind ?? selectable?.kind ?? current;
       });
     } catch (error) {
-      setLauncherError(errorMessage(error));
+      setLauncherError(problemText(error, t));
       setDetections(fallbackDetections);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refreshSavedServers();
@@ -128,9 +140,19 @@ export function useSetupWizard() {
     setManualResult(null);
     setPlan(null);
     setPlanError(null);
-    setInstallProgress(null);
+    clearSetupResult();
+  }
+
+  function clearSetupResult() {
+    setInstallError(null);
+    setIsInstalled(false);
     setValidationResult(null);
-    setDiagnostics(null);
+    setCodeResult(null);
+    setReport(null);
+  }
+
+  function launcherProblem(error: unknown) {
+    return problemText(error, t, t(launcherOptions[launcher].labelKey));
   }
 
   function changeAddress(address: string) {
@@ -156,16 +178,41 @@ export function useSetupWizard() {
 
     try {
       const nextResolvedServer = await resolveServerManifest({ address });
+      const { documents, server } = nextResolvedServer;
       setResolvedServer(nextResolvedServer);
-      setServerAddress(nextResolvedServer.server.address);
-      setLauncher(nextResolvedServer.server.selectedLauncher);
-      setProfile(nextResolvedServer.server.selectedProfile);
+      setServerAddress(server.address);
+      setLauncher(server.selectedLauncher);
+      setProfile(server.selectedProfile);
       await refreshSavedServers();
+
+      const document = documents.find((doc) =>
+        doc.manifest.profiles.some(
+          (item) => item.id === server.selectedProfile,
+        ),
+      );
+      const wasInstalled =
+        server.installedManifestVersion !== null &&
+        server.selectedLauncher !== "manual";
+      if (!wasInstalled || !document) {
+        setStep("launcher");
+        return;
+      }
+      await openSteps({
+        serverId: server.id,
+        manifestFingerprint: document.manifestFingerprint,
+        launcher: server.selectedLauncher,
+        profile: server.selectedProfile,
+      });
     } catch (error) {
-      setResolveError(errorMessage(error));
+      setResolveError(problemText(error, t));
     } finally {
       setIsResolvingServer(false);
     }
+  }
+
+  async function openSteps(request: InstallPlanRequest) {
+    setPlan(await getInstallPlan(request));
+    setStep("install");
   }
 
   async function buildPlan() {
@@ -182,68 +229,85 @@ export function useSetupWizard() {
         setStep("manual");
         return;
       }
-      const nextPlan = await getInstallPlan(installRequest);
-      setPlan(nextPlan);
-      setStep("install");
+      await openSteps(installRequest);
     } catch (error) {
-      setPlanError(errorMessage(error));
+      setPlanError(launcherProblem(error));
     } finally {
       setIsBuildingPlan(false);
     }
   }
 
+  // One press sets up, checks the result and sends the code, if there is one.
   async function runInstall() {
     if (!plan || isInstalling) {
       return;
     }
 
+    clearSetupResult();
     setIsInstalling(true);
-    setInstallProgress(null);
-    setValidationResult(null);
     try {
       const progress = await startInstall(installRequest);
-      setInstallProgress(progress);
       setPlan(progress.plan);
+      setIsInstalled(true);
+      const result = await checkSetup();
+      setValidationResult(result);
+      if (result.overall === "pass" && setupCode.trim()) {
+        setCodeResult(await checkIn());
+      }
+      setStep("done");
     } catch (error) {
-      setInstallProgress({
-        phase: "failed",
-        percent: 0,
-        plan,
-        log: [t("install.failedLog", { message: errorMessage(error) })],
-      });
+      setInstallError(launcherProblem(error));
     } finally {
       setIsInstalling(false);
     }
   }
 
-  async function checkIn(gameDir?: string): Promise<ValidationCheck> {
-    const check = {
-      id: "setup_attestation",
-      label: t("diagnostics.checks.setup_attestation.label"),
-    };
+  async function checkSetup(): Promise<ValidationResult> {
+    try {
+      return await validateInstallation(installRequest);
+    } catch (error) {
+      return {
+        overall: "fail",
+        checks: [
+          {
+            id: "local_setup",
+            label: t("checks.local_setup.label"),
+            detail: launcherProblem(error),
+            status: "fail",
+          },
+        ],
+      };
+    }
+  }
+
+  async function checkIn(gameDir?: string): Promise<SetupCodeResult> {
     try {
       await redeemSetupAttestation({
         ...installRequest,
         challenge: setupCode,
         gameDir,
       });
+      // A code works once, so running setup again must not send it again.
+      setSetupCode("");
       return {
-        ...check,
-        status: "pass",
-        detail: t("diagnostics.checks.setup_attestation.detail", {
+        accepted: true,
+        message: t("code.accepted", {
           server: selected?.manifest.displayName,
         }),
       };
     } catch (error) {
-      const problem = error as { code?: string; message?: string } | null;
-      const detail =
-        problem?.code === "challenge_expired"
-          ? t("diagnostics.checks.setup_attestation.expired")
-          : t("diagnostics.checks.setup_attestation.failed", {
-              message: problem?.message ?? errorMessage(error),
-            });
-      return { ...check, status: "fail", detail };
+      return { accepted: false, message: launcherProblem(error) };
     }
+  }
+
+  async function sendCode() {
+    if (isValidating || !setupCode.trim()) {
+      return;
+    }
+
+    setIsValidating(true);
+    setCodeResult(await checkIn());
+    setIsValidating(false);
   }
 
   async function runManualCheck(gameDir: string) {
@@ -258,57 +322,18 @@ export function useSetupWizard() {
           : undefined;
       setManualResult({ ...result, receipt });
     } catch (error) {
-      setPlanError(errorMessage(error));
+      setPlanError(launcherProblem(error));
     } finally {
       setIsValidating(false);
     }
   }
 
-  async function runValidation() {
-    if (installProgress?.phase !== "complete" || isValidating) {
-      return;
-    }
-
-    setIsValidating(true);
+  async function exportReport() {
     try {
-      const result = await validateInstallation(installRequest);
-      if (result.overall === "pass" && setupCode.trim()) {
-        const receipt = await checkIn();
-        setValidationResult({
-          overall: receipt.status,
-          checks: [...result.checks, receipt],
-        });
-      } else {
-        setValidationResult(result);
-      }
+      const { path } = await exportDiagnostics();
+      setReport({ failed: false, detail: path });
     } catch (error) {
-      setValidationResult({
-        overall: "fail",
-        checks: [
-          {
-            id: "local_setup",
-            label: t("diagnostics.checks.local_setup.label"),
-            detail: t("diagnostics.checks.local_setup.detail", {
-              message: errorMessage(error),
-            }),
-            status: "fail",
-          },
-        ],
-      });
-    } finally {
-      setIsValidating(false);
-      setStep("validate");
-    }
-  }
-
-  async function exportSetupDiagnostics() {
-    try {
-      setDiagnostics(await exportDiagnostics());
-    } catch (error) {
-      setDiagnostics({
-        path: "",
-        summary: t("done.reportFailed", { message: errorMessage(error) }),
-      });
+      setReport({ failed: true, detail: problemText(error, t) });
     }
   }
 
@@ -327,11 +352,12 @@ export function useSetupWizard() {
     buildPlan,
     changeAddress,
     changeSetupCode,
+    codeResult,
     detections,
-    diagnostics,
-    exportSetupDiagnostics,
-    installProgress,
+    exportReport,
+    installError,
     isBuildingPlan,
+    isInstalled,
     isInstalling,
     isResolvingServer,
     isValidating,
@@ -345,13 +371,14 @@ export function useSetupWizard() {
     planError,
     profile,
     refreshDetections,
+    report,
     resolveError,
     resolveServer,
     resolvedServer,
     restart,
     runInstall,
-    runValidation,
     savedServers,
+    sendCode,
     serverAddress,
     setupCode,
     setLauncher,

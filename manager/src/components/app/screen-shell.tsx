@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect } from "react";
 
 type ScreenShellProps = Readonly<{
   actions?: ReactNode;
   children: ReactNode;
   eyebrow: string;
   lead: string;
+  /** The outcome of an action, shown beside its button. */
+  notice?: ReactNode;
   title: string;
 }>;
 
@@ -13,8 +15,14 @@ export function ScreenShell({
   children,
   eyebrow,
   lead,
+  notice,
   title,
 }: ScreenShellProps) {
+  // Each step mounts its own shell, so a new step starts at the top.
+  useLayoutEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, []);
+
   return (
     <section className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start">
       <div className="min-w-0">
@@ -38,6 +46,9 @@ export function ScreenShell({
         {actions ? (
           <div className="mt-6 flex flex-wrap gap-2">{actions}</div>
         ) : null}
+        <div aria-live="assertive" className="mt-4 max-w-xl break-words">
+          {notice}
+        </div>
       </div>
       <div className="min-w-0">{children}</div>
     </section>

@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 use crate::manifest::validation::{is_allowed_download, is_loopback_host, is_non_public_ip};
+use crate::system::problem::{self, Problem};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -18,12 +19,23 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 // Only an actual HTTP 404 means absence. Always revalidate discovery as a
 // whole, without a conditional request or reuse of stale cached documents.
 pub fn setup_document(url: &str) -> Result<Option<Vec<u8>>, String> {
-    let (url, addresses) = prepare_url(url)?;
+    let (url, addresses) = prepare_url(url, problem::ADDRESS_NOT_FOUND)?;
+    // A website that redirects elsewhere or answers with a page is not a setup.
+    // Most Minecraft servers have no website at all, so a failed connection
+    // may also mean that there is no setup.
     let response = client(true, &url, &addresses)?
         .get(url)
         .header(reqwest::header::CACHE_CONTROL, "no-cache")
         .send()
-        .map_err(|error| format!("Could not retrieve the server setup: {error}"))?;
+        .map_err(|error| {
+            let message = format!("Could not retrieve the server setup: {error}");
+            let code = if error.is_redirect() {
+                problem::NO_SETUP
+            } else {
+                problem::SETUP_UNREACHABLE
+            };
+            problem::coded(code, message)
+        })?;
     match response.status().as_u16() {
         404 => return Ok(None),
         200 => (),
@@ -36,7 +48,10 @@ pub fn setup_document(url: &str) -> Result<Option<Vec<u8>>, String> {
         .and_then(|value| value.split(';').next())
         .is_some_and(|media| media.trim().eq_ignore_ascii_case("application/json"));
     if !json {
-        return Err("Expected application/json from the setup server.".into());
+        return Err(problem::coded(
+            problem::NO_SETUP,
+            "Expected application/json from the setup server.",
+        ));
     }
     read_limited(response, 1024 * 1024, "setup document").map(Some)
 }
@@ -62,7 +77,13 @@ pub fn download_to_path(
     })?;
     let copied = std::io::copy(&mut reader, &mut file).map_err(|error| {
         let _ = fs::remove_file(path);
-        format!("Could not save the {description}: {error}")
+        let message = format!("Could not save the {description}: {error}");
+        // Only the disk reports a system error here; the rest is the network.
+        if error.raw_os_error().is_some() {
+            message
+        } else {
+            problem::coded(problem::NO_CONNECTION, message)
+        }
     })?;
 
     if copied > max_bytes {
@@ -79,33 +100,21 @@ pub fn download_to_path(
     Ok(copied)
 }
 
-#[derive(Debug, Serialize)]
-pub struct PostError {
-    pub code: Option<String>,
-    pub message: String,
-}
-
-impl From<String> for PostError {
-    fn from(message: String) -> Self {
-        Self {
-            code: None,
-            message,
-        }
-    }
-}
-
 pub fn post_json<Request: Serialize, ResponseBody: DeserializeOwned>(
     url: &str,
     body: &Request,
     max_response_bytes: u64,
     description: &str,
-) -> Result<ResponseBody, PostError> {
-    let (url, addresses) = prepare_url(url)?;
+) -> Result<ResponseBody, Problem> {
+    let (url, addresses) = prepare_url(url, problem::NO_CONNECTION)?;
     let response = client(false, &url, &addresses)?
         .post(url)
         .json(body)
         .send()
-        .map_err(|error| format!("Could not reach the {description}: {error}"))?;
+        .map_err(|error| {
+            let message = format!("Could not reach the {description}: {error}");
+            problem::coded(problem::NO_CONNECTION, message)
+        })?;
     let status = response.status();
     let bytes = read_limited(response, max_response_bytes, description)?;
 
@@ -118,13 +127,24 @@ pub fn post_json<Request: Serialize, ResponseBody: DeserializeOwned>(
 }
 
 fn get(url: &str, description: &str) -> Result<Response, String> {
-    let (url, addresses) = prepare_url(url)?;
+    let (url, addresses) = prepare_url(url, problem::NO_CONNECTION)?;
     client(true, &url, &addresses)?
         .get(url)
         .send()
-        .map_err(|error| format!("Could not reach the {description}: {error}"))?
+        .map_err(|error| {
+            let message = format!("Could not reach the {description}: {error}");
+            let code = if error.is_redirect() {
+                problem::DOWNLOAD_FAILED
+            } else {
+                problem::NO_CONNECTION
+            };
+            problem::coded(code, message)
+        })?
         .error_for_status()
-        .map_err(|error| format!("The {description} could not be downloaded: {error}"))
+        .map_err(|error| {
+            let message = format!("The {description} could not be downloaded: {error}");
+            problem::coded(problem::DOWNLOAD_FAILED, message)
+        })
 }
 
 fn client(
@@ -155,7 +175,10 @@ fn read_limited(response: Response, max_bytes: u64, description: &str) -> Result
     response
         .take(max_bytes + 1)
         .read_to_end(&mut bytes)
-        .map_err(|error| format!("Could not read the {description}: {error}"))?;
+        .map_err(|error| {
+            let message = format!("Could not read the {description}: {error}");
+            problem::coded(problem::NO_CONNECTION, message)
+        })?;
 
     if bytes.len() as u64 > max_bytes {
         return Err(format!("The {description} is too large."));
@@ -195,7 +218,7 @@ fn validate_url(url: &str) -> Result<(), String> {
     }
 }
 
-fn prepare_url(value: &str) -> Result<(Url, Vec<SocketAddr>), String> {
+fn prepare_url(value: &str, unresolved: &str) -> Result<(Url, Vec<SocketAddr>), String> {
     validate_url(value)?;
     let url = Url::parse(value).map_err(|_| "The network URL is not valid.".to_string())?;
     let host = url
@@ -207,7 +230,7 @@ fn prepare_url(value: &str) -> Result<(Url, Vec<SocketAddr>), String> {
     let host = host.trim_matches(['[', ']']);
     let addresses = (host, port)
         .to_socket_addrs()
-        .map_err(|_| "The server address could not be found.".to_string())?
+        .map_err(|_| problem::coded(unresolved, "The server address could not be found."))?
         .collect::<Vec<_>>();
     if addresses.is_empty() {
         return Err("The server address did not resolve to a network address.".to_string());
@@ -237,13 +260,13 @@ fn has_same_origin(left: &Url, right: &Url) -> bool {
         && left.port_or_known_default() == right.port_or_known_default()
 }
 
-fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> PostError {
+fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> Problem {
     #[derive(serde::Deserialize)]
-    struct Problem {
+    struct Body {
         code: Option<String>,
     }
 
-    let code = serde_json::from_slice::<Problem>(bytes)
+    let code = serde_json::from_slice::<Body>(bytes)
         .ok()
         .and_then(|problem| problem.code);
     let message = match code.as_deref() {
@@ -268,7 +291,7 @@ fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> PostE
         }
         _ => format!("The {description} returned HTTP {status}."),
     };
-    PostError { code, message }
+    Problem { code, message }
 }
 
 #[cfg(test)]
@@ -300,6 +323,57 @@ mod tests {
             assert_eq!(setup_document(&url).ok(), expected);
             server.join().unwrap();
         }
+    }
+
+    // Answers one request and closes the connection.
+    fn answer(response: &'static str) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            assert!(stream.read(&mut [0; 4096]).unwrap() > 0);
+            stream.write_all(response.as_bytes()).unwrap();
+        });
+        url
+    }
+
+    fn code<T>(result: Result<T, String>) -> Option<String> {
+        Problem::from(result.err().unwrap()).code
+    }
+
+    #[test]
+    fn network_problems_have_a_code_that_depends_on_what_was_asked() {
+        let missing = "HTTP/1.1 404 Test\r\nContent-Length: 0\r\n\r\n";
+        let page = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n";
+        let elsewhere =
+            "HTTP/1.1 302 Test\r\nLocation: https://example.com/\r\nContent-Length: 0\r\n\r\n";
+        let cut_off = "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabc";
+        let file = |url: &str| code(get_bytes(url, 100, "file"));
+        let setup = |url: &str| code(setup_document(url));
+
+        assert_eq!(file(&answer(missing)).as_deref(), Some("download_failed"));
+        assert_eq!(file(&answer(elsewhere)).as_deref(), Some("download_failed"));
+        assert_eq!(file(&answer(cut_off)).as_deref(), Some("no_connection"));
+        assert_eq!(setup(&answer(page)).as_deref(), Some("no_setup"));
+        assert_eq!(setup(&answer(elsewhere)).as_deref(), Some("no_setup"));
+
+        let path = std::env::temp_dir().join(format!("msm-cut-off-{}", std::process::id()));
+        let saved = download_to_path(&answer(cut_off), &path, 100, "file");
+        assert_eq!(code(saved).as_deref(), Some("no_connection"));
+        assert!(!path.exists());
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let closed = format!("http://{}/file", listener.local_addr().unwrap());
+        drop(listener);
+        assert_eq!(file(&closed).as_deref(), Some("no_connection"));
+        assert_eq!(setup(&closed).as_deref(), Some("setup_unreachable"));
+        let post = post_json::<_, serde_json::Value>(&closed, &(), 100, "check");
+        assert_eq!(post.unwrap_err().code.as_deref(), Some("no_connection"));
+
+        // The player typed the first address. The second belongs to a download.
+        let unknown = "https://setup.invalid/file";
+        assert_eq!(setup(unknown).as_deref(), Some("address_not_found"));
+        assert_eq!(file(unknown).as_deref(), Some("no_connection"));
     }
 
     #[test]
@@ -352,7 +426,7 @@ mod tests {
 
     #[test]
     fn resolves_loopback_once_for_pinned_local_development() {
-        let (url, addresses) = prepare_url("http://localhost:8765/manifest.json").unwrap();
+        let (url, addresses) = prepare_url("http://localhost:8765/manifest.json", "").unwrap();
 
         assert_eq!(url.host_str(), Some("localhost"));
         assert!(!addresses.is_empty());

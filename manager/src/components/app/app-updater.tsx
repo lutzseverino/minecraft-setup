@@ -29,10 +29,16 @@ export function AppUpdater({ controller, updateBlocked }: AppUpdaterProps) {
     return null;
   }
 
+  // Nobody asked for the background check, so its failure stays one line.
+  const checkFailed = state.failure === "check";
+  const canExpand =
+    state.status === "available" || (state.status === "error" && !checkFailed);
+
   if (
     state.status === "checking" ||
     state.status === "current" ||
-    ((state.status === "available" || state.status === "error") && !isExpanded)
+    checkFailed ||
+    (canExpand && !isExpanded)
   ) {
     return (
       <section
@@ -49,12 +55,14 @@ export function AppUpdater({ controller, updateBlocked }: AppUpdaterProps) {
                 ? t("applicationUpdate.compactAvailable", {
                     version: state.update?.version,
                   })
-                : t("applicationUpdate.compactError")}
+                : checkFailed
+                  ? t("applicationUpdate.compactError")
+                  : t("applicationUpdate.errorTitle")}
         </p>
         <AppButton
           disabled={state.status === "checking"}
           onClick={() => {
-            if (state.status === "available" || state.status === "error") {
+            if (canExpand) {
               setIsExpanded(true);
             } else {
               void controller.checkForUpdate();
@@ -62,7 +70,7 @@ export function AppUpdater({ controller, updateBlocked }: AppUpdaterProps) {
           }}
           variant="ghost"
         >
-          {state.status === "available" || state.status === "error"
+          {canExpand
             ? t("applicationUpdate.review")
             : t("applicationUpdate.checkAgain")}
         </AppButton>
@@ -170,7 +178,7 @@ export function AppUpdater({ controller, updateBlocked }: AppUpdaterProps) {
                   {t("applicationUpdate.dismiss")}
                 </AppButton>
                 <AppButton
-                  disabled={updateBlocked && state.failure !== "check"}
+                  disabled={updateBlocked}
                   onClick={() => void controller.retry()}
                 >
                   {t("applicationUpdate.tryAgain")}

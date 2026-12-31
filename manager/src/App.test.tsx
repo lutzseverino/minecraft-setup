@@ -1,0 +1,303 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import i18next from "i18next";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import App from "@/App";
+import * as tauri from "@/lib/tauri";
+import type { SavedServerEntry } from "@/lib/types";
+
+const fresh = await tauri.resolveServerManifest({
+  address: "play.example.com",
+});
+const installed: SavedServerEntry = {
+  ...fresh.server,
+  installedManifestVersion: "demo.0",
+  lastCheckedAt: "2026-12-30T10:00:00Z",
+  lastInstalledAt: "2026-12-30T10:00:00Z",
+  selectedLauncher: "sklauncher",
+};
+
+beforeEach(async () => {
+  await i18next.changeLanguage("es");
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const button = (name: string) => screen.getByRole("button", { name });
+const heading = (name: string) => screen.findByRole("heading", { name });
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+function returning(server = installed) {
+  vi.spyOn(tauri, "listSavedServers").mockResolvedValue([server]);
+  vi.spyOn(tauri, "resolveServerManifest").mockResolvedValue({
+    ...fresh,
+    server,
+    updateStatus: "update_available",
+  });
+}
+
+async function openSteps(code = "") {
+  returning();
+  render(<App />);
+  await screen.findByDisplayValue(installed.address);
+  if (code) type(/^Código/, code);
+  fireEvent.click(button("Continuar"));
+  await heading("Revisa los pasos.");
+}
+
+it.each([/^Dirección/, /^Código/])(
+  "gets the setup and moves on with Enter in %s",
+  async (label) => {
+    const resolve = vi.spyOn(tauri, "resolveServerManifest");
+    render(<App />);
+    fireEvent.keyDown(screen.getByLabelText(label), { key: "Enter" });
+    expect(resolve).not.toHaveBeenCalled();
+    type(/^Dirección/, "play.example.com");
+    expect(button("Continuar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Obtener lista" })).toBeNull();
+    document.documentElement.scrollTop = 300;
+    fireEvent.keyDown(screen.getByLabelText(label), { key: "Enter" });
+    await heading("Elige tu launcher.");
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(document.documentElement.scrollTop).toBe(0);
+  },
+);
+
+it("fills in the server used last and keeps what the player typed", async () => {
+  const older = {
+    ...installed,
+    address: "old.example.com",
+    id: "old",
+    lastCheckedAt: "2026-11-01T10:00:00Z",
+  };
+  const list = vi
+    .spyOn(tauri, "listSavedServers")
+    .mockResolvedValue([older, installed]);
+  render(<App />);
+  await screen.findByDisplayValue(installed.address);
+  cleanup();
+
+  render(<App />);
+  type(/^Dirección/, "new.example.com");
+  await screen.findByRole("button", { name: /old\.example\.com/ });
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(screen.getByDisplayValue("new.example.com")).toBeTruthy();
+});
+
+it("shows a wrong address beside the button and in Spanish", async () => {
+  vi.spyOn(tauri, "resolveServerManifest").mockRejectedValue({
+    code: "address_not_found",
+    message: "The server address could not be found.",
+  });
+  render(<App />);
+  type(/^Dirección/, "nope.example.com");
+  fireEvent.click(button("Continuar"));
+  await screen.findByText(/No se encuentra esa dirección/);
+  expect(screen.queryByText(/could not be found/)).toBeNull();
+});
+
+it("takes a returning player to the steps with the last choices", async () => {
+  const plan = vi.spyOn(tauri, "getInstallPlan");
+  await openSteps();
+  expect(plan).toHaveBeenCalledExactlyOnceWith({
+    launcher: "sklauncher",
+    manifestFingerprint: fresh.documents[0].manifestFingerprint,
+    profile: "balanced",
+    serverId: installed.id,
+  });
+  expect(
+    screen.getByText("Perfil: Recommended · Launcher: SKlauncher"),
+  ).toBeTruthy();
+  fireEvent.click(button("Perfil"));
+  await heading("Elige un perfil.");
+  fireEvent.click(button("Launcher"));
+  await heading("Elige tu launcher.");
+});
+
+it("asks for a launcher when the last choice was a manual check", async () => {
+  returning({ ...installed, selectedLauncher: "manual" });
+  render(<App />);
+  await screen.findByDisplayValue(installed.address);
+  fireEvent.click(button("Continuar"));
+  await heading("Elige tu launcher.");
+});
+
+it("shows a failed setup beside its button and allows another try", async () => {
+  vi.spyOn(tauri, "startInstall").mockRejectedValueOnce({
+    code: "launcher_not_opened",
+    message: "SKlauncher data was not found.",
+  });
+  await openSteps();
+  fireEvent.click(button("Configurar"));
+  const failure = await screen.findByText(/^Abre SKlauncher una vez/);
+  const actions = button("Configurar").parentElement?.parentElement;
+  expect(actions?.contains(failure)).toBe(true);
+  fireEvent.click(button("Configurar"));
+  await heading("Todo está listo.");
+});
+
+it("checks itself and ends with the next step", async () => {
+  const validate = vi.spyOn(tauri, "validateInstallation");
+  const redeem = vi.spyOn(tauri, "redeemSetupAttestation");
+  await openSteps();
+  fireEvent.click(button("Configurar"));
+  await heading("Todo está listo.");
+  expect(validate).toHaveBeenCalledOnce();
+  expect(redeem).not.toHaveBeenCalled();
+  screen.getByText(
+    "Abre SKlauncher, elige el perfil «Example Server» y pulsa Jugar. En Multijugador, Example Server ya está en la lista.",
+  );
+  screen.getByText(/^Si Minecraft o el launcher estaban abiertos/);
+  screen.getByText("Carpeta de mods");
+});
+
+it("does not promise a listed server that the setup does not add", async () => {
+  const demo = await tauri.getInstallPlan({
+    launcher: "official",
+    manifestFingerprint: "",
+    profile: "balanced",
+    serverId: "",
+  });
+  const plan = {
+    ...demo,
+    actions: demo.actions.filter((item) => item.kind !== "write_server_entry"),
+  };
+  vi.spyOn(tauri, "startInstall").mockResolvedValue({
+    log: [],
+    percent: 100,
+    phase: "complete",
+    plan,
+  });
+  await openSteps();
+  fireEvent.click(button("Configurar"));
+  await screen.findByText(/añade el servidor play\.example\.com\.$/);
+});
+
+it("leads with the code and sends a new one without another setup", async () => {
+  const install = vi.spyOn(tauri, "startInstall");
+  const redeem = vi
+    .spyOn(tauri, "redeemSetupAttestation")
+    .mockRejectedValueOnce({ code: "challenge_expired", message: "Expired" });
+  await openSteps("0123-4567-89ab-cdef");
+  fireEvent.click(button("Configurar"));
+  await heading("El servidor todavía no ha aceptado tu código.");
+  screen.getByText(/^Este código ha caducado/);
+
+  type("Código de configuración", "aaaa-bbbb-cccc-dddd");
+  fireEvent.click(button("Enviar código"));
+  await heading("El servidor ha aceptado tu código.");
+  expect(redeem).toHaveBeenLastCalledWith(
+    expect.objectContaining({ challenge: "AAAA-BBBB-CCCC-DDDD" }),
+  );
+  expect(install).toHaveBeenCalledOnce();
+  expect(screen.queryByLabelText("Código de configuración")).toBeNull();
+
+  // The accepted code is spent, so another run must not send it.
+  fireEvent.click(button("Pasos"));
+  fireEvent.click(button("Configurar"));
+  await heading("Todo está listo.");
+  expect(redeem).toHaveBeenCalledTimes(2);
+});
+
+it("leads with what is wrong and keeps the code for later", async () => {
+  const redeem = vi.spyOn(tauri, "redeemSetupAttestation");
+  vi.spyOn(tauri, "validateInstallation").mockResolvedValueOnce({
+    overall: "fail",
+    checks: [
+      { id: "manifest", label: "List", detail: "Loaded.", status: "pass" },
+      {
+        id: "managed_resources",
+        label: "Files",
+        detail: "sodium.jar is missing.",
+        status: "fail",
+      },
+    ],
+  });
+  await openSteps("0123-4567-89AB-CDEF");
+  fireEvent.click(button("Configurar"));
+  await heading("Algo no está bien todavía.");
+  screen.getByText(/Tu código todavía no se ha enviado\.$/);
+  expect(redeem).not.toHaveBeenCalled();
+  const failed = screen.getByText("Mods y archivos");
+  const passed = screen.getByText("Configuración del servidor");
+  expect(failed.compareDocumentPosition(passed)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  screen.getByText("Hay que repararlo. Detalles: sodium.jar is missing.");
+
+  fireEvent.click(button("Volver a los pasos"));
+  fireEvent.click(button("Configurar"));
+  await heading("El servidor ha aceptado tu código.");
+});
+
+it("explains a launcher that was not found and does not cut texts", async () => {
+  vi.spyOn(tauri, "detectLaunchers").mockResolvedValue([
+    {
+      confidence: 1,
+      detail: "",
+      kind: "sklauncher",
+      setupSupported: false,
+      status: "not_found",
+    },
+    {
+      confidence: 1,
+      detail: "",
+      kind: "official",
+      setupSupported: true,
+      status: "not_found",
+    },
+  ]);
+  render(<App />);
+  type(/^Dirección/, "play.example.com");
+  fireEvent.click(button("Continuar"));
+  await heading("Elige tu launcher.");
+  await waitFor(() => {
+    const help = screen.getAllByText(/Ábrelo una vez y vuelve a buscar/);
+    expect(help).toHaveLength(2);
+    expect(help[0].className).not.toContain("truncate");
+  });
+});
+
+it("tells a heavier profile apart and shows its memory in GB", async () => {
+  const manifest = fresh.documents[0].manifest;
+  vi.spyOn(tauri, "resolveServerManifest").mockResolvedValue({
+    ...fresh,
+    documents: [
+      {
+        manifestFingerprint: "a",
+        manifest: {
+          ...manifest,
+          profiles: [
+            { id: "balanced", label: "Base", recommendedMemoryMb: 4096 },
+            { id: "visual", label: "Visual", recommendedMemoryMb: 8192 },
+          ],
+        },
+      },
+    ],
+  });
+  render(<App />);
+  type(/^Dirección/, "play.example.com");
+  fireEvent.click(button("Continuar"));
+  await heading("Elige tu launcher.");
+  await waitFor(() =>
+    expect((button("Continuar") as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(button("Continuar"));
+  const base = within(screen.getByRole("radio", { name: /^Base/ }));
+  const visual = within(screen.getByRole("radio", { name: /^Visual/ }));
+  base.getByText(/la mayoría de los ordenadores/);
+  base.getByText("Memoria recomendada: 4 GB");
+  visual.getByText(/ordenadores potentes/);
+  visual.getByText("Memoria recomendada: 8 GB");
+});

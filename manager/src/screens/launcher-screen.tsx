@@ -98,16 +98,18 @@ export function LauncherScreen({
       }
       eyebrow={t("launcher.eyebrow")}
       lead={t("launcher.lead")}
-      title={t("launcher.title")}
-    >
-      <div className="grid gap-4">
-        {error ? (
+      notice={
+        error ? (
           <StatusRow
             detail={error}
             label={t("launcher.errorLabel")}
             tone="error"
           />
-        ) : null}
+        ) : null
+      }
+      title={t("launcher.title")}
+    >
+      <div className="grid gap-4">
         <AppCard>
           <AppCardHeader>
             <AppCardTitle>{t("launcher.cardTitle")}</AppCardTitle>
@@ -147,14 +149,12 @@ export function LauncherScreen({
                           {t(option.labelKey)}
                         </span>
                         <span
-                          className="truncate text-sm font-normal text-muted-foreground"
+                          className="text-sm font-normal text-muted-foreground"
                           data-slot="choice-copy"
                         >
-                          {!detection.setupSupported
-                            ? t("launcher.notSupported")
-                            : unavailable
-                              ? t("launcher.unavailable")
-                              : t(option.detailKey)}
+                          {detection.status === "not_found"
+                            ? t("launcher.notFound")
+                            : t(option.detailKey)}
                         </span>
                       </span>
                       <span

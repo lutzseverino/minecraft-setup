@@ -3,13 +3,7 @@ export type LauncherKind = "official" | "sklauncher" | "manual";
 export type PerformanceProfileId = string;
 
 export type WizardStepId =
-  | "server"
-  | "launcher"
-  | "profile"
-  | "manual"
-  | "install"
-  | "validate"
-  | "done";
+  "server" | "launcher" | "profile" | "manual" | "install" | "done";
 
 export type InstallPhase =
   | "idle"
@@ -213,6 +207,11 @@ export type ValidationCheck = Readonly<{
 export type ValidationResult = Readonly<{
   overall: ValidationStatus;
   checks: ValidationCheck[];
+}>;
+
+export type SetupCodeResult = Readonly<{
+  accepted: boolean;
+  message: string;
 }>;
 
 export type DiagnosticBundle = Readonly<{

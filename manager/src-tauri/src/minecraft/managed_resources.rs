@@ -15,6 +15,7 @@ use crate::manifest::schema::{
 };
 use crate::minecraft::modrinth;
 use crate::setup::{files::Staging, step};
+use crate::system::problem;
 
 const MAX_RESOURCE_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_TOTAL_RESOURCE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
@@ -114,9 +115,12 @@ pub fn stage_resources(
             "setup resource",
         )?;
         if !file_matches_hashes(&staged, &resource.hashes)? {
-            return Err(format!(
-                "Downloaded resource {} did not match its expected hash.",
-                resource.resource_id
+            return Err(problem::coded(
+                problem::DOWNLOAD_FAILED,
+                format!(
+                    "Downloaded resource {} did not match its expected hash.",
+                    resource.resource_id
+                ),
             ));
         }
         step()?;
@@ -730,6 +734,8 @@ mod tests {
         .expect_err("reject mismatched download");
 
         assert!(error.contains("did not match its expected hash"));
+        let code = problem::Problem::from(error).code;
+        assert_eq!(code.as_deref(), Some(problem::DOWNLOAD_FAILED));
         assert_eq!(
             fs::read(installed_path).expect("read existing file"),
             b"existing file"

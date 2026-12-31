@@ -2,6 +2,7 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
 use crate::http_client;
+use crate::system::problem::{self, Problem};
 
 const ATTESTATION_PATH: &str = "/.well-known/minecraft-setup-manager/attestations";
 const MAX_RESPONSE_BYTES: u64 = 16 * 1024;
@@ -34,7 +35,7 @@ pub fn redeem(
     challenge: &str,
     manifest_fingerprint: &str,
     profile_id: &str,
-) -> Result<(), http_client::PostError> {
+) -> Result<(), Problem> {
     let normalized_challenge = normalize_challenge(challenge)?;
     let endpoint = attestation_url_for_manifest(manifest_url)?;
     let request = wire_request(
@@ -50,9 +51,7 @@ pub fn redeem(
         "server setup check",
     )?;
     if response.status != "accepted" || response.manifest_fingerprint != manifest_fingerprint {
-        return Err("The server did not confirm the setup check."
-            .to_string()
-            .into());
+        return Err("The server did not confirm the setup check.".into());
     }
     Ok(())
 }
@@ -95,7 +94,10 @@ fn normalize_challenge(input: &str) -> Result<String, String> {
             matches!(character, '0'..='9' | 'A'..='H' | 'J' | 'K' | 'M' | 'N' | 'P'..='T' | 'V'..='Z')
         });
     if !valid {
-        return Err("Enter the 16-character setup code shown by Minecraft.".to_string());
+        return Err(problem::coded(
+            problem::CHALLENGE_INVALID,
+            "Enter the 16-character setup code shown by Minecraft.",
+        ));
     }
     Ok(format!(
         "{}-{}-{}-{}",
@@ -278,6 +280,8 @@ mod tests {
             normalize_challenge("0123-4567-89ab-cdef").unwrap(),
             "0123-4567-89AB-CDEF"
         );
-        assert!(normalize_challenge("0123-ILOU-89AB-CDEF").is_err());
+        let mistyped = normalize_challenge("0123-ILOU-89AB-CDEF").unwrap_err();
+        let code = Problem::from(mistyped).code;
+        assert_eq!(code.as_deref(), Some(problem::CHALLENGE_INVALID));
     }
 }

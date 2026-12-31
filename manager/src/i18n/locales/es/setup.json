@@ -1,8 +1,4 @@
 {
-  "app": {
-    "title": "Minecraft Setup Manager",
-    "subtitle": "Prepara Minecraft para el servidor."
-  },
   "applicationUpdate": {
     "title": "Actualizaciones de la app",
     "checking": "Buscando actualizaciones de la app...",
@@ -36,8 +32,7 @@
     "tryAgain": "Intentar de nuevo"
   },
   "common": {
-    "continue": "Continuar",
-    "done": "Hecho"
+    "continue": "Continuar"
   },
   "status": {
     "pending": "En espera",
@@ -48,7 +43,7 @@
     "info": "Info"
   },
   "steps": {
-    "ariaLabel": "Progreso de la configuracion",
+    "ariaLabel": "Progreso de la configuración",
     "server": "Servidor",
     "launcher": "Launcher",
     "profile": "Perfil",
@@ -59,237 +54,233 @@
   "launchers": {
     "official": {
       "label": "Minecraft Launcher",
-      "detail": "La mejor opcion si usas la app normal de Minecraft."
+      "detail": "La mejor opción si usas la app normal de Minecraft."
     },
     "sklauncher": {
       "label": "SKlauncher",
-      "detail": "Usa esto si juegas con SKlauncher."
+      "detail": "Elige esta opción si juegas con SKlauncher."
     },
     "manual": {
-      "label": "Manual",
+      "label": "Configuración manual",
       "detail": "Comprueba los archivos de una carpeta del juego sin modificarlos."
-    }
-  },
-  "profiles": {
-    "lowEnd": {
-      "label": "PC sencillo",
-      "detail": "Para portatiles antiguos o graficos justos."
-    },
-    "balanced": {
-      "label": "Recomendado",
-      "detail": "Buena opcion para casi todos."
-    },
-    "shaders": {
-      "label": "Shaders",
-      "detail": "Para PCs potentes con mejor iluminacion."
-    },
-    "dynamic": {
-      "light": "Usa menos extras para ordenadores mas lentos.",
-      "standard": "Una buena opcion para la mayoria de ordenadores.",
-      "shaders": "Incluye efectos visuales extra para ordenadores mas potentes."
     }
   },
   "server": {
     "eyebrow": "Servidor",
     "title": "Elige un servidor.",
-    "lead": "Escribe la direccion del servidor. La app obtiene la lista de configuracion de ese servidor y muestra lo que quiere anadir o actualizar.",
-    "addTitle": "Anadir un servidor",
-    "addressLabel": "Direccion del servidor",
+    "lead": "Escribe la dirección del servidor. La app busca su configuración y te enseña cada cambio antes de hacerlo.",
+    "addTitle": "Tu servidor",
+    "addressLabel": "Dirección del servidor",
     "addressPlaceholder": "play.example.com",
-    "help": "Usa la direccion que los jugadores escriben en Minecraft. La app busca la lista de configuracion desde ahi.",
-    "codeLabel": "Codigo de configuracion (opcional)",
+    "help": "La misma dirección que usas en Minecraft.",
+    "codeLabel": "Código de configuración (opcional)",
     "codePlaceholder": "0123-4567-89AB-CDEF",
-    "codeHelp": "Escribelo solo si Minecraft mostro un codigo al intentar entrar.",
-    "fetch": "Obtener lista",
-    "checking": "Revisando",
-    "continue": "Continuar",
-    "errorLabel": "No se pudo obtener la lista",
+    "codeHelp": "Solo si Minecraft te mostró un código al intentar entrar.",
+    "checking": "Buscando",
+    "errorLabel": "No se pudo obtener la configuración",
     "savedTitle": "Servidores guardados",
-    "emptySaved": "Los servidores guardados apareceran aqui despues de anadir uno.",
     "unknownName": "Este servidor",
-    "resolved": {
-      "detail": "Version de configuracion {{version}} para Minecraft {{minecraft}}."
-    },
     "status": {
-      "newSetup": "Nueva",
-      "upToDate": "Al dia",
-      "updateAvailable": "Actualizar"
+      "newSetup": "Configuración nueva",
+      "upToDate": "Al día",
+      "updateAvailable": "Actualización"
     }
   },
   "launcher": {
     "eyebrow": "Launcher",
     "title": "Elige tu launcher.",
-    "lead": "Elige tu lanzador o comprueba una instalación existente.",
+    "lead": "Elige la app con la que abres Minecraft, o comprueba tú una carpeta del juego.",
     "scanAgain": "Buscar otra vez",
-    "errorLabel": "No se pudieron revisar los launchers",
+    "errorLabel": "No se pudieron buscar los launchers",
     "cardTitle": "Launchers",
-    "unavailable": "No se ha encontrado en este ordenador.",
-    "notSupported": "Este launcher estara disponible mas adelante.",
     "status": {
       "found": "Encontrado",
       "notFound": "No encontrado",
-      "notSupported": "Aun no disponible",
       "scanning": "Buscando"
-    }
+    },
+    "notFound": "No se ha encontrado en este ordenador. Ábrelo una vez y vuelve a buscar."
   },
   "profile": {
     "eyebrow": "Perfil",
     "title": "Elige un perfil.",
-    "lead": "Elige una configuración aprobada por {{server}}.",
+    "lead": "{{server}} ofrece estos perfiles.",
     "continue": "Ver pasos",
     "building": "Preparando pasos",
     "errorLabel": "No se pudieron preparar los pasos",
-    "missingSelection": "Elige una opcion antes de continuar.",
-    "memory": "{{memory}} MB RAM",
-    "serverCardTitle": "Configuracion del servidor",
-    "manifestVersion": "Version de configuracion {{version}}"
+    "missingSelection": "Elige un perfil antes de continuar.",
+    "memory": "Memoria recomendada: {{memory, number(maximumFractionDigits: 1)}} GB",
+    "serverCardTitle": "Configuración del servidor",
+    "manifestVersion": "Versión {{version}} de la configuración"
   },
   "install": {
     "eyebrow": "Pasos",
     "title": "Revisa los pasos.",
-    "lead": "Esto revisa Fabric, crea una carpeta limpia y anade un perfil del launcher.",
+    "lead": "Esto prepara Fabric, crea una carpeta de juego separada y añade un perfil a tu launcher.",
     "run": "Configurar",
     "running": "Configurando",
-    "check": "Revisar",
-    "checking": "Revisando",
+    "check": "Comprobar",
+    "checking": "Comprobando",
     "cardTitle": "Pasos",
-    "emptyLog": "[esperando] Listo para crear la configuracion local.",
-    "failedLog": "[problema] {{message}}",
     "unsupported": {
-      "label": "Esta configuracion necesita una app mas nueva",
-      "detail": "Algunos pasos todavia no estan disponibles. No se cambiara nada hasta que todos los pasos se puedan completar de forma segura."
+      "label": "Esta configuración necesita una versión más nueva de la app",
+      "detail": "Algunos pasos todavía no están disponibles, así que no se cambiará nada."
     },
     "actionStatus": {
-      "add": "Anadir",
+      "add": "Añadir",
       "update": "Actualizar",
       "remove": "Quitar",
-      "verify": "Revisar",
-      "notImplemented": "Todavia no disponible"
+      "verify": "Comprobar",
+      "notImplemented": "Todavía no disponible"
     },
     "targets": {
       "mods": "mods",
       "resourcepacks": "paquetes de recursos",
-      "shaderpacks": "shaders",
-      "config": "archivos de configuracion"
+      "shaderpacks": "paquetes de shaders",
+      "config": "archivos de configuración"
     },
     "resourceSource": {
       "direct": "Viene de {{host}}. Se comprueba con {{hash}} antes de usarlo.",
-      "modrinth": "Viene del proyecto {{project}} de Modrinth, version {{version}}. Se comprueba antes de usarlo."
+      "modrinth": "Viene del proyecto {{project}} de Modrinth, versión {{version}}. Se comprueba antes de usarlo."
     },
     "actions": {
       "verify_loader": {
-        "label": "Revisar la version de Minecraft",
-        "detail": "Comprueba que el loader correcto esta disponible."
+        "label": "Comprobar la versión de Minecraft",
+        "detail": "Comprueba que la versión correcta está disponible."
       },
       "install_loader": {
         "label": "Instalar Fabric",
-        "detail": "Anade Fabric si este servidor lo necesita."
+        "detail": "Añade Fabric si este servidor lo necesita."
       },
       "ensure_game_directory": {
-        "label": "Crear una carpeta limpia",
-        "detail": "Usa una carpeta separada llamada {{subject}}."
+        "label": "Crear una carpeta de juego separada",
+        "detail": "Usa una carpeta llamada {{subject}}."
       },
       "ensure_launcher_profile": {
-        "label": "Anadir el perfil del launcher",
+        "label": "Añadir el perfil del launcher",
         "detail": "Crea o actualiza {{subject}} en tu launcher."
       },
       "sync_resource": {
-        "label": "Anadir {{subject}}",
+        "label": "Añadir {{subject}}",
         "detail": "Lo descarga o actualiza en {{target}}."
       },
       "remove_resource": {
         "label": "Quitar {{subject}}",
-        "detail": "Quita este archivo gestionado de {{target}}."
+        "detail": "Quita de {{target}} este archivo que añadió la configuración."
       },
       "write_server_entry": {
-        "label": "Anadir el servidor",
-        "detail": "Anade {{subject}} a la lista de servidores de Minecraft."
+        "label": "Añadir el servidor",
+        "detail": "Añade {{subject}} a la lista de servidores de Minecraft."
       },
       "write_setup_receipt": {
         "label": "Guardar el registro",
-        "detail": "Recuerda esta configuracion para revisar actualizaciones despues."
+        "detail": "Recuerda esta configuración para buscar actualizaciones más adelante."
       },
       "validate_setup": {
-        "label": "Revisarlo todo",
-        "detail": "Revisa los archivos locales y el perfil del launcher."
+        "label": "Comprobarlo todo",
+        "detail": "Comprueba los archivos y el perfil del launcher."
       }
-    }
-  },
-  "progressLog": {
-    "title": "Registro"
-  },
-  "diagnostics": {
-    "eyebrow": "Revision",
-    "title": "Revisa la configuracion.",
-    "lead": "Estas revisiones miran los archivos locales de configuracion.",
-    "checks": {
-      "local_setup": {
-        "label": "Configuracion local",
-        "detail": "No se pudo revisar la configuracion: {{message}}"
-      },
-      "manifest": {
-        "label": "Lista cargada",
-        "detail": "Minecraft, Fabric, servidor y mods estan preparados."
-      },
-      "loader_version": {
-        "label": "Version de Minecraft",
-        "detail": "La version de Minecraft y el loader estan instalados."
-      },
-      "game_directory": {
-        "label": "Carpeta separada",
-        "detail": "La carpeta de juego esta lista."
-      },
-      "launcher_profile": {
-        "label": "Perfil del launcher",
-        "detail": "El perfil del launcher esta listo."
-      },
-      "mods_directory": {
-        "label": "Carpeta de mods",
-        "detail": "La carpeta de mods esta lista."
-      },
-      "managed_resources": {
-        "label": "Archivos de configuracion",
-        "detail": "Los archivos pedidos coinciden con sus versiones esperadas."
-      },
-      "setup_receipt": {
-        "label": "Archivo de configuracion",
-        "detail": "El archivo de configuracion esta guardado."
-      },
-      "server_entry": {
-        "label": "Servidor guardado",
-        "detail": "El servidor esta en la lista de servidores de Minecraft."
-      },
-      "setup_attestation": {
-        "label": "Aviso al servidor",
-        "detail": "Configuración comprobada. Ya puedes entrar en {{server}}.",
-        "failed": "La configuracion local esta lista, pero el servidor no acepto el codigo: {{message}}",
-        "expired": "Este código de configuración ha caducado. Vuelve a conectarte al servidor para obtener uno nuevo."
-      }
-    }
-  },
-  "done": {
-    "eyebrow": "Hecho",
-    "title": "La configuracion local esta lista.",
-    "lead": "La carpeta limpia y el archivo de configuracion estan listos en este ordenador.",
-    "export": "Exportar informe",
-    "startOver": "Empezar de nuevo",
-    "summary": {
-      "label": "Flujo completado",
-      "detail": "Opcion: {{profile}} · Launcher: {{launcher}}"
     },
-    "reportTitle": "Informe",
-    "reportFailed": "No se pudo exportar el informe: {{message}}"
+    "choice": "Perfil: {{profile}} · Launcher: {{launcher}}",
+    "errorLabel": "La configuración no ha terminado"
   },
   "manual": {
-    "title": "Comprobar una instalación manual",
+    "title": "Comprueba una instalación manual",
     "mismatch": "Falta o no coincide: {{resource}}.",
-    "lead": "Comprueba los archivos del perfil elegido sin cambiar nada. Las versiones de Minecraft y del cargador son solo informativas.",
+    "lead": "Comprueba los archivos del perfil elegido sin cambiar nada. Las versiones de Minecraft y Fabric son solo informativas.",
     "versions": "Versiones necesarias:",
     "folder": "Carpeta del juego",
     "browse": "Examinar",
     "dialogError": "No se pudo abrir el selector de carpetas. Escribe la ruta.",
     "match": "Todos los archivos coinciden con el perfil elegido.",
-    "unmanaged": "Archivos no gestionados (se ignoran)",
+    "unmanaged": "Otros archivos (se ignoran)",
     "checkOnly": "Solo comprobar"
+  },
+  "profiles": {
+    "light": "Usa menos extras. Para ordenadores más lentos.",
+    "standard": "Una buena opción para la mayoría de los ordenadores.",
+    "heavy": "Para ordenadores potentes con mucha memoria.",
+    "shaders": "Incluye efectos visuales extra. Para ordenadores potentes."
+  },
+  "checks": {
+    "local_setup": {
+      "label": "Configuración de este ordenador"
+    },
+    "manifest": {
+      "label": "Configuración del servidor",
+      "detail": "Minecraft, Fabric, el servidor y los mods están definidos."
+    },
+    "loader_version": {
+      "label": "Versión de Minecraft",
+      "detail": "La versión correcta está instalada."
+    },
+    "game_directory": {
+      "label": "Carpeta de juego separada",
+      "detail": "La carpeta de juego está lista."
+    },
+    "launcher_profile": {
+      "label": "Perfil del launcher",
+      "detail": "El perfil del launcher está listo."
+    },
+    "mods_directory": {
+      "label": "Carpeta de mods",
+      "detail": "La carpeta de mods está lista."
+    },
+    "managed_resources": {
+      "label": "Mods y archivos",
+      "detail": "Coinciden con lo que pide el servidor."
+    },
+    "setup_receipt": {
+      "label": "Registro de la configuración",
+      "detail": "El registro está guardado."
+    },
+    "server_entry": {
+      "label": "Lista de servidores",
+      "detail": "El servidor está en la lista de Minecraft."
+    }
+  },
+  "code": {
+    "acceptedTitle": "El servidor ha aceptado tu código.",
+    "accepted": "El servidor ha aceptado tu código. Ya puedes entrar en {{server}}.",
+    "rejected": "El servidor todavía no ha aceptado tu código.",
+    "retryTitle": "Envía el código otra vez",
+    "label": "Código de configuración",
+    "send": "Enviar código",
+    "sending": "Enviando"
+  },
+  "done": {
+    "eyebrow": "Hecho",
+    "ready": "Todo está listo.",
+    "readyLead": "La configuración está en su sitio y ha pasado todas las comprobaciones.",
+    "onlyCodeLead": "La configuración está lista en este ordenador. Solo falta el código.",
+    "notReady": "Algo no está bien todavía.",
+    "notReadyLead": "Vuelve a los pasos y configura otra vez para repararlo.",
+    "codeNotSent": "Tu código todavía no se ha enviado.",
+    "backToSteps": "Volver a los pasos",
+    "nextTitle": "Ahora, a jugar",
+    "next": "Abre {{launcher}}, elige el perfil «{{profile}}» y pulsa Jugar. En Multijugador, {{server}} ya está en la lista.",
+    "nextWithoutEntry": "Abre {{launcher}}, elige el perfil «{{profile}}» y pulsa Jugar. En Multijugador, añade el servidor {{server}}.",
+    "reopen": "Si Minecraft o el launcher estaban abiertos, ciérralos y vuelve a abrirlos.",
+    "checksTitle": "Comprobaciones",
+    "export": "Exportar informe",
+    "startOver": "Empezar de nuevo",
+    "reportSaved": "Informe guardado",
+    "reportFailed": "No se pudo exportar el informe"
+  },
+  "errors": {
+    "other": "Algo ha salido mal. Detalles: {{message}}",
+    "check": "Hay que repararlo. Detalles: {{message}}",
+    "address_not_found": "No se encuentra esa dirección. Revisa que esté bien escrita y que tengas internet.",
+    "no_connection": "No se pudo conectar. Revisa tu conexión a internet e inténtalo de nuevo. Si sigue fallando, puede que el servidor esté caído.",
+    "no_setup": "Este servidor no ofrece ninguna configuración. Revisa la dirección o pregunta a quien lleva el servidor.",
+    "setup_unreachable": "No se pudo llegar a la configuración de este servidor. Puede que no ofrezca ninguna. Revisa la dirección y tu conexión a internet, o pregunta a quien lleva el servidor.",
+    "launcher_not_opened": "Abre {{launcher}} una vez, ciérralo e inténtalo de nuevo.",
+    "download_failed": "Un archivo no se ha descargado bien. Inténtalo de nuevo. Si sigue fallando, avisa a quien lleva el servidor.",
+    "mojang_download_failed": "No se pudo descargar de Mojang la información de esta versión de Minecraft. Revisa tu conexión a internet e inténtalo de nuevo.",
+    "files_in_use": "Minecraft está usando estos archivos. Cierra Minecraft e inténtalo de nuevo.",
+    "challenge_invalid": "Este código no es correcto o ya se ha usado. Compáralo con el que muestra Minecraft, o entra otra vez en el servidor para obtener uno nuevo.",
+    "challenge_expired": "Este código ha caducado. Entra otra vez en el servidor para obtener uno nuevo.",
+    "fingerprint_mismatch": "Este código es de otra configuración. Empieza de nuevo para obtener la actual y entra otra vez en el servidor para que te dé un código nuevo.",
+    "profile_invalid": "$t(errors.fingerprint_mismatch)",
+    "rate_limited": "Se han probado demasiados códigos. Espera un minuto e inténtalo de nuevo."
   }
 }

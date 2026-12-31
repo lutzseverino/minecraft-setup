@@ -9,70 +9,77 @@ import {
   AppCardHeader,
   AppCardTitle,
 } from "@/components/app/app-card";
-import { ProgressLog } from "@/components/app/progress-log";
 import { ScreenShell } from "@/components/app/screen-shell";
 import { StatusRow } from "@/components/app/status-row";
+import { launcherOptions } from "@/config/setup-options";
 import type {
   InstallPlan,
-  InstallProgress,
+  ServerUpdateStatus,
   SetupActionPreview,
 } from "@/lib/types";
 
 type InstallScreenProps = Readonly<{
-  installProgress: InstallProgress | null;
+  error: string | null;
   isAppUpdating: boolean;
+  isInstalled: boolean;
   isInstalling: boolean;
-  isValidating: boolean;
-  onContinue: () => void;
   onInstall: () => void;
   plan: InstallPlan | null;
 }>;
 
 export function InstallScreen({
-  installProgress,
+  error,
   isAppUpdating,
+  isInstalled,
   isInstalling,
-  isValidating,
-  onContinue,
   onInstall,
   plan,
 }: InstallScreenProps) {
   const { t } = useTranslation();
-  const log = installProgress?.log ?? [t("install.emptyLog")];
   const unsupportedActions =
     plan?.actions.filter((action) => action.status === "not_implemented") ?? [];
-  const installSucceeded = installProgress?.phase === "complete";
 
   return (
     <ScreenShell
       actions={
-        <>
-          <AppButton
-            disabled={
-              !plan ||
-              unsupportedActions.length > 0 ||
-              isInstalling ||
-              isAppUpdating
-            }
-            onClick={onInstall}
-            variant="outline"
-          >
-            <PlayIcon data-icon="inline-start" />
-            {isInstalling ? t("install.running") : t("install.run")}
-          </AppButton>
-          <AppButton
-            disabled={!installSucceeded || isValidating || isAppUpdating}
-            onClick={onContinue}
-          >
-            {isValidating ? t("install.checking") : t("install.check")}
-          </AppButton>
-        </>
+        <AppButton
+          disabled={
+            !plan ||
+            unsupportedActions.length > 0 ||
+            isInstalling ||
+            isAppUpdating
+          }
+          onClick={onInstall}
+        >
+          <PlayIcon data-icon="inline-start" />
+          {isInstalling ? t("install.running") : t("install.run")}
+        </AppButton>
       }
       eyebrow={t("install.eyebrow")}
       lead={t("install.lead")}
+      notice={
+        error ? (
+          <StatusRow
+            detail={error}
+            label={t("install.errorLabel")}
+            tone="error"
+          />
+        ) : null
+      }
       title={t("install.title")}
     >
       <div className="grid gap-4">
+        {plan ? (
+          <StatusRow
+            detail={t("install.choice", {
+              launcher: t(launcherOptions[plan.launcher].labelKey),
+              profile: plan.profileLabel,
+            })}
+            label={plan.serverName}
+            meta={t(statusKey(plan.updateStatus))}
+            tone="info"
+          />
+        ) : null}
         {unsupportedActions.length > 0 ? (
           <StatusRow
             detail={t("install.unsupported.detail")}
@@ -94,15 +101,26 @@ export function InstallScreen({
                 key={action.id}
                 label={actionLabel(action, t)}
                 meta={t(actionMetaKey(action))}
-                tone={actionTone(action, installSucceeded)}
+                tone={actionTone(action, isInstalled)}
               />
             ))}
           </AppCardContent>
         </AppCard>
-        <ProgressLog entries={log} />
       </div>
     </ScreenShell>
   );
+}
+
+function statusKey(status: ServerUpdateStatus) {
+  if (status === "up_to_date") {
+    return "server.status.upToDate";
+  }
+
+  if (status === "update_available") {
+    return "server.status.updateAvailable";
+  }
+
+  return "server.status.newSetup";
 }
 
 function actionTone(action: SetupActionPreview, hasRun: boolean) {

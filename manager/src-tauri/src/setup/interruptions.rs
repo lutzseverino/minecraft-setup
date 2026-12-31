@@ -39,10 +39,10 @@ pub(crate) fn step() -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn interrupt<T>(
+pub(super) fn interrupt<T, E: Into<Problem>>(
     at: usize,
     crash: bool,
-    run: impl FnOnce() -> Result<T, String> + std::panic::UnwindSafe,
+    run: impl FnOnce() -> Result<T, E> + std::panic::UnwindSafe,
 ) {
     COUNT.set(0);
     STOP.set((at, crash));
@@ -54,11 +54,8 @@ pub(super) fn interrupt<T>(
             Some(&"simulated crash")
         );
     } else {
-        assert!(outcome
-            .unwrap()
-            .err()
-            .unwrap()
-            .contains("simulated failure"));
+        let problem: Problem = outcome.unwrap().err().unwrap().into();
+        assert!(problem.message.contains("simulated failure"));
     }
 }
 
@@ -297,6 +294,7 @@ fn recovery_waits_for_the_running_window_and_preserves_later_edits() {
         assert!(lock_and_recover().unwrap_err().contains("another window"));
         assert!(start_install(request.clone())
             .unwrap_err()
+            .message
             .contains("another window"));
         assert_eq!(Snapshot::read(game), pending);
         drop(guard);
@@ -357,7 +355,7 @@ fn edits_after_the_ownership_check_survive_the_swap() {
         for index in [0, 1] {
             EDIT_BEFORE_SWAP.set(Some(game.join(FILES[index])));
             let error = start_install(request.clone()).unwrap_err();
-            assert!(error.contains("changed during setup"));
+            assert!(error.message.contains("changed during setup"));
             let mut restored = Snapshot::read(game);
             assert_eq!(
                 restored.files[index].as_deref(),

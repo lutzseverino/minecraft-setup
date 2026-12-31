@@ -21,7 +21,9 @@ identify one saved server. Any failure rejects the entire list. Each check
 requests fresh JSON documents of at most 1 MiB each.
 
 Players start with the first profile unless their saved choice is still
-approved. Reopen the saved server and choose another profile to switch.
+approved. After an automated setup, the saved server opens at the steps with the
+launcher and profile used last. To switch, choose another profile from the
+progress bar.
 A single manifest can still offer several profiles with a shared fingerprint.
 
 ## Consumer Behavior

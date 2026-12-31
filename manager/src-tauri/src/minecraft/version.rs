@@ -4,7 +4,7 @@ use serde::Deserialize;
 use crate::commands::InstallPlan;
 use crate::manifest::schema::ManifestLoaderKind;
 use crate::minecraft::managed_resources::hex_digest;
-use crate::system::{atomic_file, path_safety, paths};
+use crate::system::{atomic_file, path_safety, paths, problem};
 
 const VERSION_MANIFEST: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const MAX_JSON_BYTES: u64 = 2 * 1024 * 1024;
@@ -33,10 +33,11 @@ pub fn ensure_base(
 
     let download = |url: &str, description: &str| {
         get(url, MAX_JSON_BYTES, description).map_err(|_| {
-            format!(
+            let message = format!(
                 "Could not download the {description} from Mojang. \
                  Check your connection and try again."
-            )
+            );
+            problem::coded(problem::MOJANG_DOWNLOAD_FAILED, message)
         })
     };
     let index = download(VERSION_MANIFEST, "Minecraft version list")?;
@@ -52,8 +53,9 @@ pub fn ensure_base(
     let bytes = download(&entry.url, &description)?;
     let hash = digest(&SHA1_FOR_LEGACY_USE_ONLY, &bytes);
     if !hex_digest(hash.as_ref()).eq_ignore_ascii_case(&entry.sha1) {
-        return Err(format!(
-            "The {description} failed Mojang's SHA-1 check. Try setup again."
+        return Err(problem::coded(
+            problem::MOJANG_DOWNLOAD_FAILED,
+            format!("The {description} failed Mojang's SHA-1 check. Try setup again."),
         ));
     }
     atomic_file::write(&path, &bytes, &description)

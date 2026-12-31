@@ -1,8 +1,4 @@
 {
-  "app": {
-    "title": "Minecraft Setup Manager",
-    "subtitle": "Gets Minecraft ready for the server."
-  },
   "applicationUpdate": {
     "title": "App updates",
     "checking": "Checking for app updates...",
@@ -36,8 +32,7 @@
     "tryAgain": "Try again"
   },
   "common": {
-    "continue": "Continue",
-    "done": "Done"
+    "continue": "Continue"
   },
   "status": {
     "pending": "Waiting",
@@ -70,46 +65,21 @@
       "detail": "Check files in a game folder without making changes."
     }
   },
-  "profiles": {
-    "lowEnd": {
-      "label": "Low power",
-      "detail": "For older laptops or weak graphics."
-    },
-    "balanced": {
-      "label": "Recommended",
-      "detail": "Good for most players."
-    },
-    "shaders": {
-      "label": "Shaders",
-      "detail": "For stronger PCs that can handle nicer lighting."
-    },
-    "dynamic": {
-      "light": "Uses fewer extras for slower computers.",
-      "standard": "A good choice for most computers.",
-      "shaders": "Includes extra visual effects for stronger computers."
-    }
-  },
   "server": {
     "eyebrow": "Server",
     "title": "Choose a server.",
-    "lead": "Enter the server address. The app gets the setup list from that server and shows what it wants to add or update.",
-    "addTitle": "Add a server",
+    "lead": "Enter the server address. The app finds its setup and shows you every change before making it.",
+    "addTitle": "Your server",
     "addressLabel": "Server address",
     "addressPlaceholder": "play.example.com",
-    "help": "Use the address players type in Minecraft. The app looks for the setup list from there.",
+    "help": "The same address you use in Minecraft.",
     "codeLabel": "Setup code (optional)",
     "codePlaceholder": "0123-4567-89AB-CDEF",
-    "codeHelp": "Only enter this if Minecraft showed you a setup code when you tried to join.",
-    "fetch": "Get setup list",
+    "codeHelp": "Only if Minecraft showed you a code when you tried to join.",
     "checking": "Checking",
-    "continue": "Continue",
-    "errorLabel": "Could not get setup list",
+    "errorLabel": "Could not get the setup",
     "savedTitle": "Saved servers",
-    "emptySaved": "Saved servers will appear here after you add one.",
     "unknownName": "This server",
-    "resolved": {
-      "detail": "Setup version {{version}} for Minecraft {{minecraft}}."
-    },
     "status": {
       "newSetup": "New setup",
       "upToDate": "Up to date",
@@ -119,45 +89,41 @@
   "launcher": {
     "eyebrow": "Launcher",
     "title": "Choose your launcher.",
-    "lead": "Choose your launcher or check an existing installation.",
+    "lead": "Choose the app you open Minecraft with, or check a game folder yourself.",
     "scanAgain": "Scan again",
     "errorLabel": "Could not check launchers",
     "cardTitle": "Launchers",
-    "unavailable": "Not found on this computer.",
-    "notSupported": "Support for this launcher is coming later.",
     "status": {
       "found": "Found",
       "notFound": "Not found",
-      "notSupported": "Not ready yet",
       "scanning": "Scanning"
-    }
+    },
+    "notFound": "It was not found on this computer. Open it once and scan again."
   },
   "profile": {
     "eyebrow": "Profile",
     "title": "Choose a profile.",
-    "lead": "Choose a setup approved by {{server}}.",
+    "lead": "{{server}} offers these profiles.",
     "continue": "Show steps",
     "building": "Preparing steps",
     "errorLabel": "Could not prepare the steps",
-    "missingSelection": "Choose a setup option before continuing.",
-    "memory": "{{memory}} MB RAM",
+    "missingSelection": "Choose a profile before continuing.",
+    "memory": "Recommended memory: {{memory, number(maximumFractionDigits: 1)}} GB",
     "serverCardTitle": "Server setup",
     "manifestVersion": "Setup version {{version}}"
   },
   "install": {
     "eyebrow": "Steps",
-    "title": "Review the setup steps.",
-    "lead": "This checks Fabric, creates the clean game folder, and adds a launcher profile.",
+    "title": "Review the steps.",
+    "lead": "This gets Fabric ready, makes a separate game folder and adds a profile to your launcher.",
     "run": "Set up",
     "running": "Setting up",
     "check": "Check setup",
     "checking": "Checking setup",
     "cardTitle": "Setup steps",
-    "emptyLog": "[waiting] Ready to create the local setup.",
-    "failedLog": "[problem] {{message}}",
     "unsupported": {
       "label": "This setup needs a newer app",
-      "detail": "Some requested steps are not available yet. Nothing will be changed until every step can be completed safely."
+      "detail": "Some steps are not available yet, so nothing will be changed."
     },
     "actionStatus": {
       "add": "Add",
@@ -179,15 +145,15 @@
     "actions": {
       "verify_loader": {
         "label": "Check Minecraft version",
-        "detail": "Make sure the right loader is available."
+        "detail": "Make sure the right version is available."
       },
       "install_loader": {
         "label": "Install Fabric",
         "detail": "Add Fabric if this server needs it."
       },
       "ensure_game_directory": {
-        "label": "Make a clean game folder",
-        "detail": "Use a separate folder named {{subject}}."
+        "label": "Make a separate game folder",
+        "detail": "Use a folder named {{subject}}."
       },
       "ensure_launcher_profile": {
         "label": "Add the launcher profile",
@@ -199,7 +165,7 @@
       },
       "remove_resource": {
         "label": "Remove {{subject}}",
-        "detail": "Remove this managed file from {{target}}."
+        "detail": "Remove this file, which setup added, from {{target}}."
       },
       "write_server_entry": {
         "label": "Add the server",
@@ -211,85 +177,110 @@
       },
       "validate_setup": {
         "label": "Check everything",
-        "detail": "Check the local files and launcher profile."
+        "detail": "Check the files and the launcher profile."
       }
-    }
-  },
-  "progressLog": {
-    "title": "Log"
-  },
-  "diagnostics": {
-    "eyebrow": "Check",
-    "title": "Check the setup.",
-    "lead": "These checks look at the local setup files.",
-    "checks": {
-      "local_setup": {
-        "label": "Local setup",
-        "detail": "Could not check the setup: {{message}}"
-      },
-      "manifest": {
-        "label": "Setup list loaded",
-        "detail": "Minecraft, Fabric, server, and mod choices are ready."
-      },
-      "loader_version": {
-        "label": "Minecraft version",
-        "detail": "The Minecraft version and loader are installed."
-      },
-      "game_directory": {
-        "label": "Separate game folder",
-        "detail": "The game folder is ready."
-      },
-      "launcher_profile": {
-        "label": "Launcher profile",
-        "detail": "Launcher profile is ready."
-      },
-      "mods_directory": {
-        "label": "Mods folder",
-        "detail": "The mods folder is ready."
-      },
-      "managed_resources": {
-        "label": "Setup files",
-        "detail": "The requested files match their expected versions."
-      },
-      "setup_receipt": {
-        "label": "Setup file",
-        "detail": "The setup file is saved."
-      },
-      "server_entry": {
-        "label": "Saved server",
-        "detail": "The server is in Minecraft's server list."
-      },
-      "setup_attestation": {
-        "label": "Server check-in",
-        "detail": "Setup checked. You can join {{server}} now.",
-        "failed": "The local setup is ready, but the server did not accept the code: {{message}}",
-        "expired": "This setup code has expired. Reconnect to the server to get a new one."
-      }
-    }
-  },
-  "done": {
-    "eyebrow": "Done",
-    "title": "Local setup is ready.",
-    "lead": "The clean game folder and setup file are ready on this computer.",
-    "export": "Export report",
-    "startOver": "Start over",
-    "summary": {
-      "label": "Flow complete",
-      "detail": "Choice: {{profile}} · Launcher: {{launcher}}"
     },
-    "reportTitle": "Report",
-    "reportFailed": "Could not export the report: {{message}}"
+    "choice": "Profile: {{profile}} · Launcher: {{launcher}}",
+    "errorLabel": "Setup did not finish"
   },
   "manual": {
     "title": "Check a manual installation",
     "mismatch": "Missing or different: {{resource}}.",
-    "lead": "Check the selected profile’s files without changing anything. Minecraft and loader versions are shown for reference only.",
+    "lead": "Check the files of the chosen profile without changing anything. The Minecraft and Fabric versions are only for reference.",
     "versions": "Required versions:",
     "folder": "Game folder",
     "browse": "Browse",
     "dialogError": "Could not open the folder picker. Enter the path instead.",
     "match": "All files match the selected profile.",
-    "unmanaged": "Unmanaged files (ignored)",
+    "unmanaged": "Other files (ignored)",
     "checkOnly": "Check only"
+  },
+  "profiles": {
+    "light": "Uses fewer extras for slower computers.",
+    "standard": "A good choice for most computers.",
+    "heavy": "For stronger computers with plenty of memory.",
+    "shaders": "Includes extra visual effects for stronger computers."
+  },
+  "checks": {
+    "local_setup": {
+      "label": "Setup on this computer"
+    },
+    "manifest": {
+      "label": "Server setup",
+      "detail": "Minecraft, Fabric, server and mod choices are loaded."
+    },
+    "loader_version": {
+      "label": "Minecraft version",
+      "detail": "The right version is installed."
+    },
+    "game_directory": {
+      "label": "Separate game folder",
+      "detail": "The game folder is ready."
+    },
+    "launcher_profile": {
+      "label": "Launcher profile",
+      "detail": "The launcher profile is ready."
+    },
+    "mods_directory": {
+      "label": "Mods folder",
+      "detail": "The mods folder is ready."
+    },
+    "managed_resources": {
+      "label": "Mods and files",
+      "detail": "They match what the server asks for."
+    },
+    "setup_receipt": {
+      "label": "Setup record",
+      "detail": "The record is saved."
+    },
+    "server_entry": {
+      "label": "Server list",
+      "detail": "The server is on Minecraft's list."
+    }
+  },
+  "code": {
+    "acceptedTitle": "The server accepted your code.",
+    "accepted": "The server accepted your code. You can join {{server}} now.",
+    "rejected": "The server has not accepted your code yet.",
+    "retryTitle": "Send the code again",
+    "label": "Setup code",
+    "send": "Send code",
+    "sending": "Sending"
+  },
+  "done": {
+    "eyebrow": "Done",
+    "ready": "Everything is ready.",
+    "readyLead": "The setup is in place and passed every check.",
+    "onlyCodeLead": "The setup is ready on this computer. Only the code is missing.",
+    "notReady": "Something is not right yet.",
+    "notReadyLead": "Go back to the steps and set up again to repair it.",
+    "codeNotSent": "Your code has not been sent yet.",
+    "backToSteps": "Back to the steps",
+    "nextTitle": "Now, to play",
+    "next": "Open {{launcher}}, choose the profile “{{profile}}” and press Play. In Multiplayer, {{server}} is already on the list.",
+    "nextWithoutEntry": "Open {{launcher}}, choose the profile “{{profile}}” and press Play. In Multiplayer, add the server {{server}}.",
+    "reopen": "If Minecraft or the launcher was open, close it and open it again.",
+    "checksTitle": "Checks",
+    "export": "Export report",
+    "startOver": "Start over",
+    "reportSaved": "Report saved",
+    "reportFailed": "Could not export the report"
+  },
+  "errors": {
+    "other": "Something went wrong. Details: {{message}}",
+    "check": "This needs repair. Details: {{message}}",
+    "address_not_found": "That address was not found. Check the spelling and your internet connection.",
+    "no_connection": "Could not connect. Check your internet connection and try again. If it keeps failing, the server may be down.",
+    "no_setup": "This server does not offer a setup. Check the address or ask whoever runs the server.",
+    "setup_unreachable": "The setup of this server could not be reached. It may not offer one. Check the address and your internet connection, or ask whoever runs the server.",
+    "launcher_not_opened": "Open {{launcher}} once, close it and try again.",
+    "download_failed": "A file did not download correctly. Try again. If it keeps failing, tell whoever runs the server.",
+    "mojang_download_failed": "Minecraft's version details could not be downloaded from Mojang. Check your internet connection and try again.",
+    "files_in_use": "Minecraft is using these files. Close Minecraft and try again.",
+    "challenge_invalid": "This code is wrong or was already used. Compare it with the one Minecraft shows, or join the server again to get a new one.",
+    "challenge_expired": "This code has expired. Join the server again to get a new one.",
+    "fingerprint_mismatch": "This code is for another setup. Start over to get the current one, then join the server again for a new code.",
+    "profile_invalid": "$t(errors.fingerprint_mismatch)",
+    "rate_limited": "Too many codes were tried. Wait a minute and try again."
   }
 }

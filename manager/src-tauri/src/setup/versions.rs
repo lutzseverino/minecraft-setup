@@ -145,6 +145,9 @@ fn version_failures_leave_the_previous_setup_untouched() {
             .unwrap_err();
             assert!(error.contains(message), "{error}");
             assert!(!error.contains(dns), "{error}");
+            // Only a version that Mojang does not list is not a download problem.
+            let expected = (message != "26.3").then_some("mojang_download_failed");
+            assert_eq!(Problem::from(error).code.as_deref(), expected);
             assert_eq!(fs::read(&state).unwrap(), before);
             assert_eq!(fs::read_to_string(&store).unwrap(), STORE);
             assert!(!data.join("instances").exists());

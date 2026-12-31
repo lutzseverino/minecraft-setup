@@ -57,16 +57,18 @@ export function ProfileScreen({
       }
       eyebrow={t("profile.eyebrow")}
       lead={t("profile.lead", { server: serverName })}
-      title={t("profile.title")}
-    >
-      <div className="grid gap-4">
-        {error ? (
+      notice={
+        error ? (
           <StatusRow
             detail={error}
             label={t("profile.errorLabel")}
             tone="error"
           />
-        ) : null}
+        ) : null
+      }
+      title={t("profile.title")}
+    >
+      <div className="grid gap-4">
         <AppToggleGroup
           className="grid w-full auto-rows-fr items-stretch gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
           onValueChange={(value) => {
@@ -97,10 +99,12 @@ export function ProfileScreen({
                     {t(profileDetailKey(item))}
                   </span>
                   <span
-                    className="mt-auto pt-1 font-mono text-[0.68rem] leading-none tracking-[0.16em] text-muted-foreground uppercase"
+                    className="mt-auto pt-1 font-mono text-[0.68rem] leading-normal tracking-[0.08em] text-muted-foreground uppercase"
                     data-slot="choice-meta"
                   >
-                    {t("profile.memory", { memory: item.recommendedMemoryMb })}
+                    {t("profile.memory", {
+                      memory: item.recommendedMemoryMb / 1024,
+                    })}
                   </span>
                 </span>
               </AppToggleGroupItem>
@@ -132,12 +136,14 @@ export function ProfileScreen({
 
 function profileDetailKey(profile: ManifestPerformanceProfile) {
   if (profile.includesShaders) {
-    return "profiles.dynamic.shaders";
+    return "profiles.shaders";
   }
 
   if (profile.recommendedMemoryMb <= 3072) {
-    return "profiles.dynamic.light";
+    return "profiles.light";
   }
 
-  return "profiles.dynamic.standard";
+  return profile.recommendedMemoryMb > 4096
+    ? "profiles.heavy"
+    : "profiles.standard";
 }

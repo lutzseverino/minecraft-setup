@@ -15,7 +15,7 @@ use crate::minecraft::managed_resources::{
     self, ManagedResourceAction, ManagedResourcesValidation,
 };
 use crate::minecraft::servers_dat::{self, ServerEntryResult, ServerEntryValidation};
-use crate::system::{path_safety, paths, APP_SUPPORT_NAME};
+use crate::system::{path_safety, paths, problem::Problem, APP_SUPPORT_NAME};
 use files::Staging;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
@@ -70,7 +70,8 @@ pub fn lock() -> Result<File, String> {
 
 pub fn recover_at_startup() -> Result<(), String> {
     if let Some(_lock) = try_lock()? {
-        recover()?;
+        // This text goes to a system dialog, which has no use for a code.
+        recover().map_err(|error| Problem::from(error).message)?;
     }
     Ok(())
 }

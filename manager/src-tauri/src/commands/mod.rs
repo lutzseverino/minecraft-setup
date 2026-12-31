@@ -8,6 +8,7 @@ use crate::minecraft;
 use crate::planner;
 use crate::server;
 use crate::setup;
+use crate::system::problem::Problem;
 
 #[tauri::command]
 pub fn detect_launchers() -> Vec<LauncherDetection> {
@@ -15,14 +16,14 @@ pub fn detect_launchers() -> Vec<LauncherDetection> {
 }
 
 #[tauri::command]
-pub fn list_saved_servers() -> Result<Vec<SavedServerEntry>, String> {
-    crate::app_state::list_saved_servers()
+pub fn list_saved_servers() -> Result<Vec<SavedServerEntry>, Problem> {
+    Ok(crate::app_state::list_saved_servers()?)
 }
 
 #[tauri::command]
 pub fn resolve_server_manifest(
     request: ResolveServerManifestRequest,
-) -> Result<ResolvedServerManifest, String> {
+) -> Result<ResolvedServerManifest, Problem> {
     let (address, documents) =
         manifest::fetch::discover(&request.address, crate::http_client::setup_document)?;
     let _lock = setup::lock()?;
@@ -41,14 +42,14 @@ pub fn resolve_server_manifest(
 }
 
 #[tauri::command]
-pub fn get_install_plan(request: InstallPlanRequest) -> Result<InstallPlan, String> {
+pub fn get_install_plan(request: InstallPlanRequest) -> Result<InstallPlan, Problem> {
     let _lock = automated_setup_lock(&request)?;
     let (plan, _) = build_plan_context(&request)?;
     Ok(plan)
 }
 
 #[tauri::command]
-pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, String> {
+pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Problem> {
     let _lock = automated_setup_lock(&request)?;
     let (plan, document) = build_plan_context(&request)?;
     planner::ensure_plan_is_supported(&plan)?;
@@ -63,7 +64,7 @@ pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Str
 }
 
 #[tauri::command]
-pub fn validate_installation(request: InstallPlanRequest) -> Result<ValidationResult, String> {
+pub fn validate_installation(request: InstallPlanRequest) -> Result<ValidationResult, Problem> {
     let _lock = automated_setup_lock(&request)?;
     let (plan, document) = build_plan_context(&request)?;
     let validation = setup::validate_client(&plan, &document.manifest)?;
@@ -85,37 +86,38 @@ pub async fn pick_game_folder(app: tauri::AppHandle) -> Result<Option<std::path:
 }
 
 #[tauri::command]
-pub fn select_manual_profile(request: InstallPlanRequest) -> Result<(), String> {
+pub fn select_manual_profile(request: InstallPlanRequest) -> Result<(), Problem> {
     let _lock = setup::lock()?;
     let (plan, document) = build_plan_context(&request)?;
-    crate::app_state::remember_manual_profile(&plan.server_id, &plan.profile, &document)
+    crate::app_state::remember_manual_profile(&plan.server_id, &plan.profile, &document)?;
+    Ok(())
 }
 
 #[tauri::command]
 pub fn check_manual_installation(
     request: InstallPlanRequest,
     game_dir: std::path::PathBuf,
-) -> Result<minecraft::manual::ManualCheck, String> {
+) -> Result<minecraft::manual::ManualCheck, Problem> {
     let (plan, document) = build_plan_context(&request)?;
-    minecraft::manual::check(&plan, &document.manifest, &game_dir)
+    Ok(minecraft::manual::check(
+        &plan,
+        &document.manifest,
+        &game_dir,
+    )?)
 }
 
 #[tauri::command]
 pub fn redeem_setup_attestation(
     request: RedeemSetupAttestationRequest,
-) -> Result<SetupAttestationReceipt, crate::http_client::PostError> {
+) -> Result<SetupAttestationReceipt, Problem> {
     let install_request = request.install;
     let _lock = automated_setup_lock(&install_request)?;
     let (plan, document) = build_plan_context(&install_request)?;
     if matches!(plan.launcher, LauncherKind::Manual) {
-        let dir = request
-            .game_dir
-            .ok_or_else(|| "Choose a game folder.".to_string())?;
+        let dir = request.game_dir.ok_or("Choose a game folder.")?;
         let check = minecraft::manual::check(&plan, &document.manifest, &dir)?;
         if !check.mismatched.is_empty() {
-            return Err("The files have changed. Check the game folder again."
-                .to_string()
-                .into());
+            return Err("The files have changed. Check the game folder again.".into());
         }
     } else {
         planner::ensure_plan_is_supported(&plan)?;
@@ -124,9 +126,7 @@ pub fn redeem_setup_attestation(
         ensure_validation_passed(&result)?;
         if result.overall != ValidationStatus::Pass {
             return Err(
-                "The local setup has warnings, so it cannot be confirmed to the server yet."
-                    .to_string()
-                    .into(),
+                "The local setup has warnings, so it cannot be confirmed to the server yet.".into(),
             );
         }
     }
@@ -175,8 +175,8 @@ fn build_plan_context(
 }
 
 #[tauri::command]
-pub fn export_diagnostics() -> Result<DiagnosticBundle, String> {
-    minecraft::local_install::export_install_report()
+pub fn export_diagnostics() -> Result<DiagnosticBundle, Problem> {
+    Ok(minecraft::local_install::export_install_report()?)
 }
 
 fn ensure_manifest_was_approved(expected: &str, actual: &str) -> Result<(), String> {

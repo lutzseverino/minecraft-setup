@@ -4,7 +4,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::commands::{InstallPlan, LauncherDetection, LauncherDetectionStatus, LauncherKind};
-use crate::system::paths;
+use crate::system::{paths, problem};
 
 use super::{minecraft_profiles, LauncherAdapter, LauncherProfileValidation, PreparedProfile};
 
@@ -101,9 +101,12 @@ fn validate_sklauncher_workspace_at(minecraft_dir: &Path) -> Result<(), String> 
         return Ok(());
     }
 
-    Err(format!(
-        "SKlauncher data was not found at {}. Open SKlauncher 3.2 once, then try again.",
-        data_dir.display()
+    Err(problem::coded(
+        problem::LAUNCHER_NOT_OPENED,
+        format!(
+            "SKlauncher data was not found at {}. Open SKlauncher 3.2 once, then try again.",
+            data_dir.display()
+        ),
     ))
 }
 
@@ -199,6 +202,7 @@ mod tests {
         let error = validate_sklauncher_workspace_at(&minecraft_dir)
             .expect_err("removed SKlauncher marker must fail validation");
         assert!(error.contains(&data_dir.display().to_string()));
+        assert_not_opened(error);
     }
 
     #[test]
@@ -218,6 +222,7 @@ mod tests {
         let directory = test_dir("profile-format");
         std::fs::create_dir_all(&directory).expect("create profile fixture directory");
         let path = directory.join("launcher_profiles.json");
+        assert_not_opened(validate_sklauncher_profile_format_at(&path).unwrap_err());
 
         std::fs::write(&path, r#"{"profiles":{},"version":6}"#)
             .expect("write supported profile fixture");
@@ -230,6 +235,11 @@ mod tests {
         std::fs::write(&path, r#"{"profiles":[],"version":6}"#)
             .expect("write invalid profile fixture");
         assert!(validate_sklauncher_profile_format_at(&path).is_err());
+    }
+
+    fn assert_not_opened(error: String) {
+        let code = problem::Problem::from(error).code;
+        assert_eq!(code.as_deref(), Some(problem::LAUNCHER_NOT_OPENED));
     }
 
     fn install_plan(server_id: &str) -> InstallPlan {

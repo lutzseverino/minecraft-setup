@@ -60,7 +60,8 @@ export function StepperStep({
       </button>
       <span
         className={cn(
-          "type-label hidden max-w-full truncate sm:block",
+          // The tight label height would clip the accents of capitals.
+          "type-label hidden max-w-full truncate leading-normal sm:block",
           state === "current" ? "text-foreground" : "text-muted-foreground",
         )}
       >

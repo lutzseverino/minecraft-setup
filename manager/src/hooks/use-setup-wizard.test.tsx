@@ -58,9 +58,10 @@ it("checks only the chosen manual profile and redeems only after a match", async
   );
   expect(redeem).not.toHaveBeenCalled();
   await act(() => result.current.runManualCheck("/game"));
-  expect(result.current.manualResult?.receipt?.detail).toBe(
-    "This setup code has expired. Reconnect to the server to get a new one.",
-  );
+  expect(result.current.manualResult?.receipt).toEqual({
+    accepted: false,
+    message: "This code has expired. Join the server again to get a new one.",
+  });
   await act(() => result.current.runManualCheck("/game"));
   expect(redeem).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -69,7 +70,8 @@ it("checks only the chosen manual profile and redeems only after a match", async
       gameDir: "/game",
     }),
   );
-  expect(result.current.manualResult?.receipt?.detail).toBe(
-    "Setup checked. You can join Example now.",
-  );
+  expect(result.current.manualResult?.receipt).toEqual({
+    accepted: true,
+    message: "The server accepted your code. You can join Example now.",
+  });
 });

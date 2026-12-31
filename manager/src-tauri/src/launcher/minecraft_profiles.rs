@@ -9,7 +9,7 @@ use time::OffsetDateTime;
 use crate::commands::{InstallPlan, LauncherKind};
 use crate::minecraft::version;
 use crate::system::paths;
-use crate::system::{atomic_file, path_safety};
+use crate::system::{atomic_file, path_safety, problem};
 
 use super::{LauncherProfileAction, LauncherProfileResult, LauncherProfileValidation};
 
@@ -217,9 +217,12 @@ fn validate_profile_prerequisites(plan: &InstallPlan, launcher_name: &str) -> Re
 pub fn validate_launcher_profiles_file(launcher_name: &str) -> Result<(), String> {
     let launcher_profiles_path = paths::minecraft_launcher_profiles_file()?;
     if !launcher_profiles_path.is_file() {
-        return Err(format!(
-            "Could not find launcher profiles at {}. Open {launcher_name} once, then try again.",
-            launcher_profiles_path.display()
+        return Err(problem::coded(
+            problem::LAUNCHER_NOT_OPENED,
+            format!(
+                "Could not find launcher profiles at {}. Open {launcher_name} once, then try again.",
+                launcher_profiles_path.display()
+            ),
         ));
     }
 
@@ -228,10 +231,15 @@ pub fn validate_launcher_profiles_file(launcher_name: &str) -> Result<(), String
 
 pub(super) fn read_launcher_profiles(path: &Path) -> Result<Value, String> {
     let contents = fs::read_to_string(path).map_err(|error| {
-        format!(
+        let message = format!(
             "Could not read launcher profiles at {}: {error}",
             path.display()
-        )
+        );
+        if error.kind() == std::io::ErrorKind::NotFound {
+            problem::coded(problem::LAUNCHER_NOT_OPENED, message)
+        } else {
+            message
+        }
     })?;
 
     serde_json::from_str(&contents).map_err(|error| {
@@ -298,4 +306,18 @@ fn current_timestamp() -> String {
 
 fn backup_timestamp() -> String {
     current_timestamp().replace([':', '-', '.', 'Z'], "")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_launcher_without_profiles_has_not_been_opened() {
+        crate::launcher::with_test_home("unopened", |_| {
+            let error = validate_launcher_profiles_file("Minecraft Launcher").unwrap_err();
+            let code = problem::Problem::from(error).code;
+            assert_eq!(code.as_deref(), Some(problem::LAUNCHER_NOT_OPENED));
+        });
+    }
 }

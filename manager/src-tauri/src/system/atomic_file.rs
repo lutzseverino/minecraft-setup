@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::path_safety;
+use super::{path_safety, problem};
 
 pub fn write(path: &Path, contents: &[u8], description: &str) -> Result<(), String> {
     prepare(path, contents, description)?.publish()
@@ -66,10 +66,11 @@ fn rename(source: &Path, target: &Path, description: &str) -> Result<(), String>
     path_safety::reject_symlink(source, description)?;
     path_safety::reject_symlink(target, description)?;
     fs::rename(source, target).map_err(|error| {
-        format!(
+        let message = format!(
             "Could not install the {description} at {}: {error}",
             target.display()
-        )
+        );
+        problem::file_error(&error, message)
     })
 }
 

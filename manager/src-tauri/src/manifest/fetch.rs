@@ -2,11 +2,13 @@ use super::{
     fingerprint::manifest_fingerprint, parse::parse_manifest, schema::SetupManifest, validation,
 };
 use crate::server::discovery::{manifest_url_for_address, MANIFEST_PATH};
+use crate::system::problem;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 const INDEX_PATH: &str = "/.well-known/minecraft-setup-manager/profiles.json";
+const NOT_FOUND: &str = "The server setup file was not found (HTTP 404).";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -66,14 +68,15 @@ pub fn discover(
             return Ok((address, documents));
         }
     }
-    Ok((address, vec![load(&url, &mut get)?]))
+    let bytes = get(&url)?.ok_or_else(|| problem::coded(problem::NO_SETUP, NOT_FOUND))?;
+    Ok((address, vec![CheckedManifest::parse(&bytes, &url)?]))
 }
 
 fn load(
     url: &str,
     get: &mut impl FnMut(&str) -> Result<Option<Vec<u8>>, String>,
 ) -> Result<CheckedManifest, String> {
-    let bytes = get(url)?.ok_or("The server setup file was not found (HTTP 404).")?;
+    let bytes = get(url)?.ok_or(NOT_FOUND)?;
     CheckedManifest::parse(&bytes, url)
 }
 
@@ -304,6 +307,10 @@ pub(crate) mod tests {
                 format!("https://{HOST}/direct")
             ]
         );
+
+        let error = discover(HOST, |_| Ok(None)).unwrap_err();
+        let code = problem::Problem::from(error).code;
+        assert_eq!(code.as_deref(), Some(problem::NO_SETUP));
 
         for response in [Err("HTTP 500".into()), Ok(Some(b"{}".to_vec()))] {
             assert!(discover(HOST, |url| {

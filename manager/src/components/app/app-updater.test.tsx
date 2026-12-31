@@ -49,6 +49,45 @@ describe("AppUpdater", () => {
     expect(installAndRestart).not.toHaveBeenCalled();
   });
 
+  it("keeps a failed background check to one line", () => {
+    const controller = {
+      ...availableController(),
+      state: {
+        error: "network unreachable",
+        failure: "check",
+        progress: null,
+        status: "error",
+        update: null,
+      },
+    } satisfies AppUpdaterController;
+    render(<AppUpdater controller={controller} updateBlocked={false} />);
+
+    expect(
+      screen.getByText("The app update check did not finish."),
+    ).toBeTruthy();
+    expect(screen.queryByText("App update problem")).toBeNull();
+    expect(screen.queryByText("network unreachable")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(controller.checkForUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("opens the panel when an update the player started fails", () => {
+    const controller = {
+      ...availableController(),
+      state: {
+        error: "signature rejected",
+        failure: "install",
+        progress: null,
+        status: "error",
+        update: availableUpdate,
+      },
+    } satisfies AppUpdaterController;
+    render(<AppUpdater controller={controller} updateBlocked={false} />);
+
+    expect(screen.getByText("App update problem")).toBeTruthy();
+    expect(screen.getByText("signature rejected")).toBeTruthy();
+  });
+
   it("collapses an available update without installing it", () => {
     const installAndRestart = vi.fn();
     render(

@@ -6,13 +6,13 @@ import { StatusRow } from "@/components/app/status-row";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pickGameFolder } from "@/lib/tauri";
-import type { ManualCheck, SetupManifest, ValidationCheck } from "@/lib/types";
+import type { ManualCheck, SetupCodeResult, SetupManifest } from "@/lib/types";
 
 type ManualScreenProps = Readonly<{
   manifest: SetupManifest;
   busy: boolean;
   error: string | null;
-  result: (ManualCheck & { receipt?: ValidationCheck }) | null;
+  result: (ManualCheck & { receipt?: SetupCodeResult }) | null;
   onCheck: (folder: string) => void;
   onChange: () => void;
   onRestart: () => void;
@@ -99,8 +99,13 @@ export function ManualScreen({
           ))}
           {result?.receipt ? (
             <StatusRow
-              tone={result.receipt.status === "pass" ? "success" : "error"}
-              label={result.receipt.detail}
+              tone={result.receipt.accepted ? "success" : "error"}
+              label={
+                result.receipt.accepted
+                  ? result.receipt.message
+                  : t("code.rejected")
+              }
+              detail={result.receipt.accepted ? null : result.receipt.message}
             />
           ) : (
             result?.mismatched.length === 0 && (

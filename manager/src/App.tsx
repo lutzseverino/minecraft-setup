@@ -7,7 +7,6 @@ import { manualSteps, wizardSteps } from "@/config/setup-options";
 import { useAppUpdater } from "@/hooks/use-app-updater";
 import { useSetupWizard } from "@/hooks/use-setup-wizard";
 import "@/i18n";
-import { DiagnosticsScreen } from "@/screens/diagnostics-screen";
 import { DoneScreen } from "@/screens/done-screen";
 import { InstallScreen } from "@/screens/install-screen";
 import { LauncherScreen } from "@/screens/launcher-screen";
@@ -65,12 +64,10 @@ export default function App() {
               isResolving={wizard.isResolvingServer}
               onAddressChange={wizard.changeAddress}
               onSetupCodeChange={wizard.changeSetupCode}
-              onContinue={() => wizard.setStep("launcher")}
-              onResolve={() => void wizard.resolveServer()}
+              onContinue={() => void wizard.resolveServer()}
               onSelectSavedServer={(server) => {
                 void wizard.resolveServer(server.address);
               }}
-              resolved={wizard.resolvedServer}
               savedServers={wizard.savedServers}
               setupCode={wizard.setupCode}
             />
@@ -114,27 +111,27 @@ export default function App() {
           ) : null}
           {wizard.step === "install" ? (
             <InstallScreen
-              installProgress={wizard.installProgress}
+              error={wizard.installError}
               isAppUpdating={updater.isUpdating}
+              isInstalled={wizard.isInstalled}
               isInstalling={wizard.isInstalling}
-              isValidating={wizard.isValidating}
-              onContinue={wizard.runValidation}
               onInstall={wizard.runInstall}
               plan={wizard.plan}
             />
           ) : null}
-          {wizard.step === "validate" ? (
-            <DiagnosticsScreen
-              onContinue={() => wizard.setStep("done")}
-              result={wizard.validationResult}
-            />
-          ) : null}
-          {wizard.step === "done" ? (
+          {wizard.step === "done" && wizard.plan && wizard.validationResult ? (
             <DoneScreen
-              diagnostics={wizard.diagnostics}
-              onExportDiagnostics={wizard.exportSetupDiagnostics}
+              codeResult={wizard.codeResult}
+              isSendingCode={wizard.isValidating}
+              onBackToSteps={() => wizard.setStep("install")}
+              onExportReport={() => void wizard.exportReport()}
               onRestart={wizard.restart}
+              onSendCode={() => void wizard.sendCode()}
+              onSetupCodeChange={wizard.changeSetupCode}
               plan={wizard.plan}
+              report={wizard.report}
+              result={wizard.validationResult}
+              setupCode={wizard.setupCode}
             />
           ) : null}
         </main>

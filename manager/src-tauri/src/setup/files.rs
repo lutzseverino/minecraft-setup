@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 use crate::manifest::schema::ManifestResourceHashes;
 use crate::minecraft::managed_resources::file_matches_hashes;
-use crate::system::{atomic_file, path_safety};
+use crate::system::{atomic_file, path_safety, problem};
 
 use super::step;
 
@@ -144,8 +144,9 @@ impl Staging {
             if change.old.is_some() {
                 atomic_file::replace_file(&backup, path, "previous setup file")?;
             } else if exists(path)? {
-                fs::remove_file(path)
-                    .map_err(|e| format!("Could not remove {}: {e}", path.display()))?;
+                fs::remove_file(path).map_err(|e| {
+                    problem::file_error(&e, format!("Could not remove {}: {e}", path.display()))
+                })?;
             }
             atomic_file::sync_parent(path)?;
             step()?;

@@ -2,6 +2,8 @@ use std::net::IpAddr;
 
 use reqwest::Url;
 
+use crate::system::problem;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerAddress {
     normalized: String,
@@ -83,7 +85,10 @@ fn ip_address(ip: IpAddr, port: Option<u16>) -> ServerAddress {
 }
 
 fn invalid_server_address() -> String {
-    "Use a server address like play.example.com or play.example.com:25565.".to_string()
+    problem::coded(
+        problem::ADDRESS_NOT_FOUND,
+        "Use a server address like play.example.com or play.example.com:25565.",
+    )
 }
 
 pub fn server_key(normalized_address: &str, manifest_id: &str) -> String {
@@ -138,7 +143,8 @@ mod tests {
             "user@play.example.com",
             "play.example.com:99999",
         ] {
-            assert!(parse_server_address(address).is_err(), "{address}");
+            let code = problem::Problem::from(parse_server_address(address).unwrap_err()).code;
+            assert_eq!(code.as_deref(), Some(problem::ADDRESS_NOT_FOUND));
         }
     }
 }

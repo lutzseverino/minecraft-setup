@@ -84,8 +84,9 @@ it manually unless the owner separately publishes it to the old channel.
 Updater-enabled release builds check in the background at startup. Development,
 browser, and ordinary unsigned production builds do not check; the release
 workflow enables the frontend together with the signed runtime configuration.
-No available update is treated as a normal result; network or configuration
-failure remains retryable and does not block setup.
+No available update is treated as a normal result. A failed check shows one line
+with **Check again** and does not block setup. Only an update the player started
+opens a panel when it fails.
 
 An available update displays current and proposed versions, plain-text release
 notes, the trust boundary, and a deferrable consent action. Download and install

@@ -19,7 +19,6 @@ export const wizardSteps = [
   { id: "launcher", labelKey: "steps.launcher" },
   { id: "profile", labelKey: "steps.profile" },
   { id: "install", labelKey: "steps.install" },
-  { id: "validate", labelKey: "steps.validate" },
   { id: "done", labelKey: "steps.done" },
 ] satisfies Array<{ id: WizardStepId; labelKey: string }>;
 

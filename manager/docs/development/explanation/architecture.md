@@ -43,7 +43,8 @@ suite and golden fingerprints must match before a protocol update is accepted.
   by the official launcher and compatible SKlauncher versions.
 - `src-tauri/src/minecraft/` owns local install preparation, Fabric, Modrinth,
   server entry, file repair, and validation modules.
-- `src-tauri/src/system/` owns platform path helpers.
+- `src-tauri/src/system/` owns platform path helpers and the problem codes that
+  commands return.
 
 Manifest data crosses a strict validation boundary before it can be saved,
 planned, or applied. Validation owns schema support, IDs, limits, relationships,
@@ -109,7 +110,18 @@ compares observed paths and digests against the selected resources.
 
 When the player enters a setup code, the backend repeats local validation and
 redeems that code against the approved manifest origin. React never submits an
-attestation directly. Structured problem codes let both routes display the same localized expiry message.
+attestation directly.
+
+Failed commands return a message and, for problems a player is likely to meet,
+a stable code. Backend functions keep plain string errors: `system/problem.rs`
+carries the code inside the string, so added context does not lose it, and
+separates it at the command boundary. The frontend translates `errors.<code>`.
+Any other problem shows a translated general sentence followed by the message.
+To explain a new problem, add its code in `problem.rs` and its text in every
+language.
+
+One press on the steps screen applies the setup, validates it and redeems the
+code. The final screen can redeem another code without applying setup again.
 
 Updater-enabled release builds also perform a non-blocking application update
 check.
@@ -128,8 +140,9 @@ It reuses an existing `versions/<id>/<id>.json`. If missing, setup looks up
 the exact ID in [Mojang's version list](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json),
 downloads the listed JSON and verifies its SHA-1 before writing it atomically.
 An unknown ID or failed download stops setup before Fabric or other files
-change. Download errors identify the Mojang version list or the specific
-version file and ask the player to check their connection and retry.
+change. A failed Mojang download has its own problem code, so the player reads
+that Mojang could not be reached, not the Minecraft server, and is asked to
+check the connection and retry.
 The launcher downloads the game, libraries and assets on **Play**.
 
 Setup resolves each selected resource once. It checks ownership, stages verified
