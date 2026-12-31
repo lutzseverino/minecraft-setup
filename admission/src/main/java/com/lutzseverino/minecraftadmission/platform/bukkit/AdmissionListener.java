@@ -14,7 +14,9 @@ import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.util.*;
+import java.util.function.Supplier;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
@@ -56,7 +58,8 @@ public final class AdmissionListener implements Listener {
       reason = "invite.unavailable";
     }
     event.setWhitelisted(reason == null);
-    if (reason != null) event.kickMessage(messages.render(reason, null, Map.of()));
+    if (reason != null)
+      event.kickMessage(refusal(reason, null, () -> event.getPlayerProfile().getName()));
   }
 
   @EventHandler(priority = EventPriority.LOW)
@@ -79,7 +82,7 @@ public final class AdmissionListener implements Listener {
       reason = "invite.unavailable";
     }
     if (reason != null && connection.isConnected())
-      connection.disconnect(messages.render(reason, locale, Map.of()));
+      connection.disconnect(refusal(reason, locale, () -> connection.getProfile().getName()));
   }
 
   private Dialog dialog(Locale locale) {
@@ -135,8 +138,13 @@ public final class AdmissionListener implements Listener {
     sessions.quit(player.getUniqueId(), player.getConnection().getAddress());
   }
 
+  private Component refusal(String reason, Locale locale, Supplier<String> name) {
+    return messages.render(
+        reason, locale, reason.equals("invite.required") ? Map.of("player", name.get()) : Map.of());
+  }
+
   private void kick(Player player, String reason) {
-    if (player.isOnline()) player.kick(messages.render(reason, player.locale(), Map.of()));
+    if (player.isOnline()) player.kick(refusal(reason, player.locale(), player::getName));
   }
 
   public void registered(Player player) {

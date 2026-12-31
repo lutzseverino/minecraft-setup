@@ -21,16 +21,16 @@
     "setup.required": {
       "surface": "kick",
       "tone": "warning",
-      "es": "Configura el juego en {url} con el código {code}.",
-      "ca": "Configura el joc a {url} amb el codi {code}.",
-      "en": "Set up your game at {url} with code {code}."
+      "es": "Abre Minecraft Setup Manager, elige este servidor e introduce el código {code}.\nEl código caduca pronto.\n¿Necesitas la aplicación? Descárgala en {url}",
+      "ca": "Obre Minecraft Setup Manager, tria aquest servidor i introdueix el codi {code}.\nEl codi caduca aviat.\nNecessites l'aplicació? Descarrega-la a {url}",
+      "en": "Open Minecraft Setup Manager, choose this server, and enter code {code}.\nThe code expires soon.\nNeed the app? Download it from {url}"
     },
     "setup.outdated": {
       "surface": "kick",
       "tone": "warning",
-      "es": "Actualiza el juego con el código {code}.",
-      "ca": "Actualitza el joc amb el codi {code}.",
-      "en": "Update your game with code {code}."
+      "es": "Abre Minecraft Setup Manager, elige este servidor e introduce el código {code}.\nEl código caduca pronto.\nCierra Minecraft y actualiza la configuración del juego.",
+      "ca": "Obre Minecraft Setup Manager, tria aquest servidor i introdueix el codi {code}.\nEl codi caduca aviat.\nTanca Minecraft i actualitza la configuració del joc.",
+      "en": "Open Minecraft Setup Manager, choose this server, and enter code {code}.\nThe code expires soon.\nClose Minecraft and update your setup."
     },
     "setup.unavailable": {
       "surface": "kick",

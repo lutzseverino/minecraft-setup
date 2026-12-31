@@ -14,6 +14,8 @@ import com.lutzseverino.minecraftadmission.infrastructure.RecordFile;
 import com.lutzseverino.minecraftadmission.platform.bukkit.AdmissionListener;
 import com.lutzseverino.minecraftadmission.platform.bukkit.Messages;
 import com.lutzseverino.minecraftadmission.platform.bukkit.Whitelist;
+import io.papermc.paper.connection.PlayerConfigurationConnection;
+import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
 import java.io.*;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
@@ -26,6 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.logging.*;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
@@ -56,6 +59,7 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
   Commands.Access console = Commands.Access.console();
   String code;
   List<String> messages = new ArrayList<>();
+  Map<String, Object> arguments;
 
   public void removeFromWhitelist(Person p) {
     whitelist.remove(p);
@@ -67,6 +71,7 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
 
   public void send(String key, Map<String, Object> args) {
     messages.add(key);
+    arguments = args;
   }
 
   public void code(Person p, Code secret) {
@@ -272,6 +277,19 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
   }
 
   @Test
+  void inviterCanCorrectCapitalizationWithoutChangingWhoCanJoin() {
+    assertEquals("invite.issued", run(issuer, "create alex"));
+    assertEquals("invite.required", service.refusal(alex.id()));
+    assertEquals("invite.already-pending", run(issuer, "create Alex"));
+    assertEquals("alex", arguments.get("player"));
+    assertEquals("invite.cancelled", run(issuer, "cancel Alex"));
+    assertEquals("alex", arguments.get("player"));
+    assertEquals(Person.offline("alex"), saved.audit().getLast().player());
+    assertEquals("invite.issued", run(issuer, "create Alex"));
+    assertNull(service.refusal(alex.id()));
+  }
+
+  @Test
   void commandsAndSuggestionsRespectAuthenticationAndPermissions() {
     for (var denied :
         List.of(
@@ -286,7 +304,8 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
     assertEquals("invite.name-invalid", run(issuer, "create a?"));
     assertEquals("invite.issued", run(manager, "create Alex"));
     assertEquals("invite.already-pending", run(issuer, "create alex"));
-    assertEquals("invite.not-found", run(issuer, "cancel Alex"));
+    assertEquals("invite.not-found", run(issuer, "cancel alex"));
+    assertEquals("alex", arguments.get("player"));
     assertEquals("invite.list-empty", run(issuer, "list"));
     assertEquals("invite.issued", run(issuer, "create Betty"));
     assertEquals("invite.list-pending", run(issuer, "list"));
@@ -314,13 +333,16 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
     member();
     String used = code;
     assertEquals("invite.already-member", run(issuer, "create ALEX"));
+    assertEquals("Alex", arguments.get("player"));
     assertEquals("invite.list-empty", run(issuer, "list"));
     assertEquals("invite.list-member", run(manager, "list"));
     assertFalse(commands.execute(issuer, this, "revoke", "Alex"));
     assertFalse(commands.execute(issuer, this, "recover", "Alex", "Alice"));
     assertTrue(commands.complete(issuer, "revoke", "").isEmpty());
     assertEquals(List.of("Alex"), commands.complete(manager, "recover", "A"));
-    assertEquals("invite.revoked", run(manager, "revoke Alex"));
+    assertEquals("invite.revoked", run(manager, "revoke aLeX"));
+    assertEquals("Alex", arguments.get("player"));
+    assertEquals(alex, saved.audit().getLast().player());
     assertTrue(whitelist.isEmpty());
     assertEquals(List.of(alex), kicked);
     assertEquals("invite.required", configure(socket, used));
@@ -331,7 +353,9 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
   final Person alice = Person.offline("Alice");
 
   void recover() {
-    assertEquals("invite.recovery-issued", run(manager, "recover Alex Alice"));
+    assertEquals("invite.recovery-issued", run(manager, "recover ALEX Alice"));
+    assertEquals("Alex", arguments.get("player"));
+    assertEquals("Alice", arguments.get("new"));
     assertNull(
         sessions.configure(
             alice.id(), socket, socket, () -> true, () -> sessions.answer(socket, code)));
@@ -524,12 +548,48 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
 
   ProfileWhitelistVerifyEvent verification(Person person, boolean listed, boolean op) {
     var profile =
-        (PlayerProfile)
-            Proxy.newProxyInstance(
-                PlayerProfile.class.getClassLoader(),
-                new Class<?>[] {PlayerProfile.class},
-                (proxy, method, args) -> person.id());
+        stub(PlayerProfile.class, method -> method.equals("getName") ? person.name() : person.id());
     return new ProfileWhitelistVerifyEvent(profile, true, listed, op, null);
+  }
+
+  @Test
+  void whitelistAndConfigurationRefusalsShowTheNameUsedToJoin() {
+    create();
+    var listener =
+        new AdmissionListener(
+            service, new Accounts(true, Set.of()), new Messages(MessageCatalogReader.bundled()));
+    var event = verification(Person.offline("aLex"), false, false);
+    listener.verify(event);
+    assertFalse(event.isWhitelisted());
+    assertEquals(
+        """
+        Server
+        This server is invite-only, and aLex has no invitation.
+        If you were already invited, join with the exact name on the invitation, capitals included.
+        If not, ask someone on the server to invite you.\
+        """,
+        PlainTextComponentSerializer.plainText().serialize(event.kickMessage()));
+
+    var kicks = new ArrayList<Component>();
+    var connection =
+        (PlayerConfigurationConnection)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {PlayerConfigurationConnection.class},
+                (proxy, method, args) ->
+                    switch (method.getName()) {
+                      case "getProfile" -> event.getPlayerProfile();
+                      case "getClientOption" -> "en_GB";
+                      case "getAddress" -> socket;
+                      case "isConnected" -> true;
+                      case "disconnect" -> {
+                        kicks.add((Component) args[0]);
+                        yield null;
+                      }
+                      default -> throw new AssertionError(method);
+                    });
+    listener.configure(new AsyncPlayerConnectionConfigureEvent(connection));
+    assertEquals(List.of(event.kickMessage()), kicks);
   }
 
   @Test

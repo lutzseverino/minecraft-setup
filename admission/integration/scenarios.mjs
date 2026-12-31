@@ -38,6 +38,7 @@ function text(world, key, values = {}, locale) {
 
 async function visit(world, name, run, locale = "en_GB") {
   const guest = new Guest(world.server.port, name, locale);
+  guest.name = name;
   try {
     return await run(guest);
   } finally {
@@ -50,7 +51,7 @@ async function refused(world, guest, key, locale) {
   const { text: actual } = await guest.kick();
   assert.equal(
     actual,
-    `${world.catalog.style.prefix}\n${text(world, key, {}, locale)}`,
+    `${world.catalog.style.prefix}\n${text(world, key, { player: guest.name }, locale)}`,
   );
   assert.doesNotMatch(actual, challenge);
 }
@@ -111,9 +112,9 @@ async function join_(world, name, command = `create ${name}`) {
 }
 
 async function gate(world) {
-  async function manage(action, player, key) {
+  async function manage(action, name, key, player = name) {
     await world.server.command(
-      `invite ${action} ${player}`,
+      `invite ${action} ${name}`,
       new RegExp(RegExp.escape(text(world, key, { player }))),
     );
   }
@@ -124,6 +125,14 @@ async function gate(world) {
       assert.equal(guest.dialogs.length, 0);
     }),
   );
+  await check("only the exact invited name can join", async () => {
+    await invite(world, "create invited");
+    await visit(world, "Invited", (guest) =>
+      refused(world, guest, "invite.required"),
+    );
+    await manage("create", "Invited", "invite.already-pending", "invited");
+    await manage("cancel", "Invited", "invite.cancelled", "invited");
+  });
   let value = await invite(world, "create Invited");
   await check("a wrong code is refused and grants nothing", async () => {
     await visit(world, "Invited", async (guest) => {
@@ -176,7 +185,8 @@ async function gate(world) {
   );
   await check("cancellation preserves an existing password", async () => {
     await join_(world, "Returning");
-    await manage("revoke", "Returning", "invite.revoked");
+    await manage("create", "returning", "invite.already-member", "Returning");
+    await manage("revoke", "returning", "invite.revoked", "Returning");
     const cancelled = await invite(world, "create Returning");
     await visit(world, "Returning", async (guest) => {
       await enter(world, guest, cancelled);
@@ -293,7 +303,7 @@ async function people(world) {
           await sign(old, 2);
           await welcomed(world, old, "OldName");
           const secret = await issue(
-            "invite recover OldName NewName",
+            "invite recover oldname NewName",
             "invite.code-issued",
             { player: "NewName" },
           );

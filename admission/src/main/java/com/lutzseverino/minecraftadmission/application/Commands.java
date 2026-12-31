@@ -77,16 +77,17 @@ public final class Commands {
       list(sender, reply);
       return true;
     }
-    var player = Person.offline(args[1]);
+    String name = args[1];
     var state = admission.snapshot();
     try {
       switch (action) {
-        case "create" -> issue(sender, reply, player, null);
+        case "create" -> issue(sender, reply, Person.offline(name), null);
         case "cancel" -> {
-          var invitation = state.invitations().get(player.id());
-          if (invitation == null || !invitation.live(admission.now()) || !sender.sees(invitation)) {
-            reply.send("invite.not-found", Map.of("player", player.name()));
+          var invitation = pending(state, name, admission.now());
+          if (invitation == null || !sender.sees(invitation)) {
+            reply.send("invite.not-found", Map.of("player", name));
           } else {
+            var player = invitation.player();
             var change = admission.new Change();
             change.invitations.remove(player.id());
             change.record("cancelled", sender.actor(), player, invitation.source());
@@ -95,8 +96,9 @@ public final class Commands {
           }
         }
         case "recover", "revoke" -> {
-          if (!state.members().containsKey(player.id())) {
-            reply.send("invite.not-member", Map.of("player", player.name()));
+          var player = member(state, name);
+          if (player == null) {
+            reply.send("invite.not-member", Map.of("player", name));
           } else if (action.equals("recover"))
             issue(sender, reply, Person.offline(args[2]), player);
           else {
@@ -112,17 +114,32 @@ public final class Commands {
     return true;
   }
 
+  private static Person member(Records state, String name) {
+    for (var member : state.members().values()) {
+      if (member.player().name().equalsIgnoreCase(name)) return member.player();
+    }
+    return null;
+  }
+
+  private static Invitation pending(Records state, String name, long now) {
+    for (var invitation : state.invitations().values()) {
+      if (invitation.live(now) && invitation.player().name().equalsIgnoreCase(name))
+        return invitation;
+    }
+    return null;
+  }
+
   private void issue(Access sender, Reply reply, Person target, Person source) throws IOException {
     var state = admission.snapshot();
     long now = admission.now();
-    if (state.members().values().stream()
-        .anyMatch(m -> m.player().name().equalsIgnoreCase(target.name()))) {
-      reply.send("invite.already-member", Map.of("player", target.name()));
+    var member = member(state, target.name());
+    if (member != null) {
+      reply.send("invite.already-member", Map.of("player", member.name()));
       return;
     }
-    if (state.invitations().values().stream()
-        .anyMatch(i -> i.live(now) && i.player().name().equalsIgnoreCase(target.name()))) {
-      reply.send("invite.already-pending", Map.of("player", target.name()));
+    var invitation = pending(state, target.name(), now);
+    if (invitation != null) {
+      reply.send("invite.already-pending", Map.of("player", invitation.player().name()));
       return;
     }
     var code = Code.generate();

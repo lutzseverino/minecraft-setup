@@ -22,10 +22,12 @@ messages:
   catalog: ''
   setup-manager-url: ''
   setup-required: |-
-    This server needs a quick setup before you can join.
     Open Minecraft Setup Manager, choose this server, and enter code {code}.
+    The code expires soon.
+    Need the app? Download it from https://github.com/lutzseverino/minecraft-setup/releases
   setup-outdated: |-
-    This server has a setup update.
-    Open Minecraft Setup Manager and enter code {code}.
+    Open Minecraft Setup Manager, choose this server, and enter code {code}.
+    The code expires soon.
+    Close Minecraft and update your setup.
   service-unavailable: |-
     The setup check is temporarily unavailable. Please try again soon.

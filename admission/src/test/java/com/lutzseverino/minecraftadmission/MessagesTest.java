@@ -24,6 +24,7 @@ class MessagesTest {
     for (var invalid :
         List.of(
             source.replace("invite.required", "missing"),
+            source.replace("{player} has no invitation", "You have no invitation"),
             source.replace("{code}", ""),
             source.replace("{player}", "{other}"),
             source.replace("\"en\"\n  ]", "\"en\", \"fr\"\n  ]"))) {

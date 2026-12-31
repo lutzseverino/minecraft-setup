@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.lutzseverino.minecraftsetup.application.LoginGateDecision;
+import com.lutzseverino.minecraftsetup.config.SetupPublisherSettings.MessageSettings;
 import com.lutzseverino.minecraftsetup.domain.ChallengeCode;
 import com.lutzseverino.minecraftsetup.domain.GateOutcome;
 import com.lutzseverino.minecraftsetup.infrastructure.messages.MessageCatalogReader;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -32,6 +34,33 @@ class MessageCatalogTest {
       """;
   private static final String URL = "https://example.org/download?a=$1";
   private static final ChallengeCode CODE = new ChallengeCode("0123456789ABCDEF");
+
+  @Test
+  void defaultsAndExamplePutTheExpiringCodeBeforeTheNextStep() throws Exception {
+    var config = new YamlConfiguration();
+    config.load(Path.of("src/main/resources/config.yml").toFile());
+    var defaults = (MessageSettings) BukkitSettingsReader.messages(config, Path.of("."));
+    var bundled = LoginMessageRenderer.miniMessage(defaults);
+    var example =
+        LoginMessageRenderer.catalog(
+            MessageCatalogReader.read(Path.of("integration/catalog.json"), URL));
+    var required = LoginGateDecision.denied(GateOutcome.DENY_SETUP_REQUIRED, Optional.of(CODE));
+    var outdated = LoginGateDecision.denied(GateOutcome.DENY_SETUP_OUTDATED, Optional.of(CODE));
+    var plain = PlainTextComponentSerializer.plainText();
+    String first =
+        "Open Minecraft Setup Manager, choose this server, and enter code 0123-4567-89AB-CDEF.\n"
+            + "The code expires soon.\n";
+    String download = "Need the app? Download it from ";
+    String update = "Close Minecraft and update your setup.";
+    assertEquals(
+        first + download + "https://github.com/lutzseverino/minecraft-setup/releases",
+        plain.serialize(bundled.render(required, Locale.UK)));
+    assertEquals(first + update, plain.serialize(bundled.render(outdated, Locale.UK)));
+    assertEquals(
+        "Example\n" + first + download + URL, plain.serialize(example.render(required, Locale.UK)));
+    assertEquals(
+        "Example\n" + first + update, plain.serialize(example.render(outdated, Locale.UK)));
+  }
 
   @Test
   void rendersPlainLocalizedKicksAndChat(@TempDir Path dir) throws Exception {

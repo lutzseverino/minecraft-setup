@@ -29,8 +29,8 @@ the setup gate. Unit tests cannot prove the event order between plugins.
 Every line starts with `PASS` and the exit status is 0. Three independent
 groups run at once, each on its own temporary loopback server:
 
-- `gate`: refusals before the setup gate, fresh registration after cancellation
-  and reuse of an existing password.
+- `gate`: exact names on refusal, correcting capitalization by cancelling and
+  reissuing, fresh registration before the setup gate and reuse of an existing password.
 - `people`: AuthMe's own dialogs, private codes, permissions, revocation and
   recovery.
 - `restart`: saved memberships and invitations, an empty whitelist, refusal

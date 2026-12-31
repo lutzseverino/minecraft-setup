@@ -19,9 +19,14 @@ Both permission nodes default to false, including for operators.
 | `/invite revoke <player>` | manage | End membership, cancel recoveries and disconnect the player. |
 | `/invite recover <player> <new>` | manage | Invite the new name to take over the old membership. |
 
-Use the exact case of the player's name. Offline UUIDs depend on case. Names
-must have 3–16 ASCII letters, digits or underscores. Case variants of a member
-or pending invitation cannot receive another invitation.
+Use the exact name the player will join with for `create` and the new name in
+`recover`. Offline UUIDs depend on case. Names must have 3–16 ASCII letters,
+digits or underscores.
+
+`cancel`, `revoke` and `recover` find existing names regardless of case.
+Replies show the stored spelling, including when a member or pending invitation
+blocks a duplicate. If the capitals are wrong, cancel the pending invitation
+and issue a new one with the correct name.
 
 Click the chat message to copy a code without displaying it. The console
 prints the code directly. Share privately. If lost, cancel and reissue.
@@ -52,7 +57,8 @@ Under `plugins/MinecraftAdmission/`, `config.yml` has one setting,
 `messages.catalog`. Its default is `messages.json`, created in English on first
 start. Replace it with a shared catalog inside this directory and restart.
 Use the [bundled catalog](../../../src/main/resources/messages.json) for the
-required keys and placeholders in every locale. Extra messages are ignored.
+required keys and placeholders in every locale. In `invite.required`,
+`{player}` is the exact name the player tried to join with. Extra messages are ignored.
 Dates use the server time zone.
 
 ## Records, backups and failure

@@ -66,7 +66,10 @@ gate:
   failure-policy: allow # advisory mode only
   challenge-ttl: 10m
 messages:
-  setup-required: '<yellow>Apply this server setup with code <bold>{code}</bold>.</yellow>'
+  setup-required: |-
+    Open Minecraft Setup Manager, choose this server, and enter code <bold>{code}</bold>.
+    The code expires soon.
+    Need the app? Download it from https://github.com/lutzseverino/minecraft-setup/releases
 ```
 
 Paths stay inside the plugin data directory. Use the existing MiniMessage

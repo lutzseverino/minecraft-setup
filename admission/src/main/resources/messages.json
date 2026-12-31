@@ -25,7 +25,7 @@
     "invite.required": {
       "surface": "kick",
       "tone": "warning",
-      "en": "You need an invitation to join this server."
+      "en": "This server is invite-only, and {player} has no invitation.\nIf you were already invited, join with the exact name on the invitation, capitals included.\nIf not, ask someone on the server to invite you."
     },
     "invite.expired": {
       "surface": "kick",

@@ -37,6 +37,10 @@ Without a catalog, player-facing messages support Paper's MiniMessage formatting
 `messages.setup-required` and `messages.setup-outdated` values must retain the
 literal `{code}` placeholder. The plugin inserts the player’s short-lived
 setup code as plain text while the surrounding MiniMessage markup is rendered.
+The bundled messages lead with how to enter the code in Setup Manager.
+They warn that it expires without quoting a duration because templates cannot
+read `gate.challenge-ttl`. First-time setup ends with the download address.
+For updates, players are asked to close Minecraft and update their setup.
 
 A catalog supplies `defaultLocale`, `locales`, `localeResolution.clientLocalePrefixes`
 and `localeResolution.otherwise`. Provide `style.prefix`, `style.separator` and
