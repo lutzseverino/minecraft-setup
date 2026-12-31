@@ -20,7 +20,7 @@ the setup gate. Unit tests cannot prove the event order between plugins.
    ```sh
    node admission/integration/run.mjs \
      --plugin admission/target/MinecraftAdmission-0.1.0.jar \
-     --setup-plugin publisher/target/MinecraftSetupPublisher-0.1.0.jar \
+     --setup-plugin publisher/target/MinecraftSetupPublisher-0.2.0.jar \
      --artifacts /path/to/cache --accept-eula
    ```
 

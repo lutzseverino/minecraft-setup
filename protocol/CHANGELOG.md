@@ -1,12 +1,26 @@
 # Protocol changes
 
-- A server MAY accept an [invitation code](spec/v1/attestation.md#invitation-codes)
+## 1.4.0
+
+This release lets new players report their setup with an invitation code before they first join. It is also the first published release to include 1.3.0 and 1.2.0 below, which were never released separately.
+
+If you are updating from 1.1.1:
+
+- Your manifests, fingerprints, `schemaVersion` and `protocolVersion` stay the same.
+- Check direct download addresses against the [public address rules](https://github.com/lutzseverino/minecraft-setup/blob/protocol-v1.4.0/protocol/spec/v1/public-addresses.md). Some addresses that passed before are now rejected.
+- If your server enforces setup, refuse logins when the check fails. Version 1.1.1 recommended letting players in.
+- Profile lists and invitation codes are optional. A server that follows an older version rejects invitation codes, so update servers before clients start sending them.
+- When you pin this version, also include `schema/v1/attestation-request.schema.json`, `spec/v1/public-addresses.md` and `fixtures/approved-profiles/invitations.json`, which the list under 1.2.0 doesn't name.
+
+The protocol itself requires no particular Minecraft, Java or AuthMe version. Setup Publisher 0.2.0 supports this version, and so will Setup Manager 0.2.0.
+
+- A server MAY accept an [invitation code](https://github.com/lutzseverino/minecraft-setup/blob/protocol-v1.4.0/protocol/spec/v1/attestation.md#invitation-codes)
   as the attestation `challenge`, so a new player can report setup before
   joining. The request schema now also allows 20 symbols. The rules for issued
   16-symbol challenges, `protocolVersion` and all existing fixtures are
-  unchanged. [New examples](fixtures/approved-profiles/invitations.json)
+  unchanged. [New examples](https://github.com/lutzseverino/minecraft-setup/blob/protocol-v1.4.0/protocol/fixtures/approved-profiles/invitations.json)
   cover redemption.
-- An enforcing server SHOULD now [refuse logins](spec/v1/attestation.md#login-policy)
+- An enforcing server SHOULD now [refuse logins](https://github.com/lutzseverino/minecraft-setup/blob/protocol-v1.4.0/protocol/spec/v1/attestation.md#login-policy)
   when its check fails. The specification previously recommended admitting
   players. Schemas, fingerprints and the attestation exchange are unchanged.
 
