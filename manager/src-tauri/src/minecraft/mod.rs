@@ -112,6 +112,5 @@ fn profile_action_label(action: &LauncherProfileAction) -> &'static str {
         LauncherProfileAction::Created => "Created launcher profile",
         LauncherProfileAction::Updated => "Updated launcher profile",
         LauncherProfileAction::Unchanged => "Launcher profile already ready",
-        LauncherProfileAction::Skipped => "Skipped launcher profile",
     }
 }

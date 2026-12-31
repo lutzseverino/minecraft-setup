@@ -228,10 +228,14 @@ mod tests {
                 }
                 posts
             });
+            // An automated run in another window must not block manual checks.
+            let lock = crate::setup::lock().unwrap();
+            get_install_plan(request.install.clone()).unwrap();
             fs::write(&file, b"changed").unwrap();
             assert!(redeem_setup_attestation(request.clone()).is_err());
             fs::write(&file, b"abc").unwrap();
             redeem_setup_attestation(request.clone()).unwrap();
+            drop(lock);
 
             let version = paths::minecraft_version_file("26.3").unwrap();
             fs::create_dir_all(version.parent().unwrap()).unwrap();

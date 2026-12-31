@@ -48,9 +48,27 @@ provide Apple notarization, Windows publisher identity, or a malware review.
 
 ## Implications
 
-Individual writes are atomic or backed up, but a complete multi-step plan is not
-yet one filesystem transaction. If a run fails, installed state remains at the
-previous successful setup and the plan can be run again to repair it.
+A failed automated setup restores the previous setup. After a crash, the game
+can see a mix of old and new files until you open the manager again. Open it
+before playing. If recovery cannot finish, the manager opens with a warning.
+Close Minecraft and the launcher, free some disk space and open the manager
+again. Recovery retries offline. Manual folder checks and manual setup codes
+remain available while recovery is blocked.
+
+The manager keeps the old files until the new setup passes its checks and
+the installed record is saved. Recovery restores a missing file or replaces
+one that still matches what setup wrote. It removes newly added files only
+when their hashes still match. It leaves later edits alone, including changes
+to `servers.dat`. In the launcher it undoes only its own unchanged fields and
+removes a new entry if it is empty or contains only the launcher's `lastUsed`
+timestamp. Other profiles, launcher settings and added fields such as Java
+arguments survive. The usual `.bak` copies remain available separately.
+
+Setup syncs file contents and, on Unix, the folders affected by renames.
+Windows has no equivalent folder sync in the Rust standard library, so a
+power loss can defeat that ordering guarantee. If a filesystem refuses a
+direct replacement, setup now fails safely. It gives up the retry that moved
+the only copy aside before installing its replacement.
 
 The updater manifest itself is not separately signed. Compromise of its hosting
 can suppress updates, misrepresent version metadata, or select any previously

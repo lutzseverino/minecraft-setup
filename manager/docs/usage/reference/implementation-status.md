@@ -23,6 +23,7 @@
     with the selected public key, signed artifacts and consent before installation.
 16. Protocol 1.2.0 approved profile discovery, selection and switching within one saved server.
 17. Read-only manual file checks with the same setup-code exchange as automated setup.
+18. Automatic rollback and offline recovery of interrupted setup runs.
 
 ## Known Gaps
 
@@ -33,11 +34,9 @@
    Paper integration test.
 4. Add trust-on-first-use pinning or signed manifests for server configuration
    origin changes.
-5. Add plan-level rollback or a durable setup journal for stronger recovery from
-   failures between individually atomic steps.
-6. Add recognized publisher signing and macOS notarization before treating the
+5. Add recognized publisher signing and macOS notarization before treating the
    published development binaries as production-ready.
-7. Demonstrate a native update on all five packages from a
+6. Demonstrate a native update on all five packages from a
    [compatible baseline](application-updates.md#bootstrap-state).
 
 ## Launcher Evidence

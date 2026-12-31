@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use fastnbt::Value;
 
 use crate::manifest::schema::ManifestServerEntry;
+use crate::setup::files::Staging;
 use crate::system::{atomic_file, path_safety};
 
 const SERVERS_FILE_NAME: &str = "servers.dat";
@@ -33,7 +34,8 @@ pub struct ServerEntryValidation {
     pub entry_matches: bool,
 }
 
-pub fn ensure_server_entry(
+pub fn stage_server_entry(
+    staging: &mut Staging,
     game_dir: &Path,
     entry: Option<&ManifestServerEntry>,
 ) -> Result<ServerEntryResult, String> {
@@ -47,8 +49,18 @@ pub fn ensure_server_entry(
     };
     path_safety::reject_symlink(&path, "Minecraft server list")?;
 
-    let existed = path.is_file();
-    let mut root = read_root(&path)?;
+    let original = if path.is_file() {
+        Some(
+            fs::read(&path)
+                .map_err(|e| format!("Could not read the Minecraft server list: {e}"))?,
+        )
+    } else {
+        None
+    };
+    let mut root = match &original {
+        Some(bytes) => parse_root(&path, bytes)?,
+        None => HashMap::new(),
+    };
     let servers = servers_list_mut(&mut root)?;
     let existing_index = servers
         .iter()
@@ -82,14 +94,14 @@ pub fn ensure_server_entry(
         });
     }
 
-    let backup_path = if existed {
-        Some(backup_servers_file(&path)?)
+    let backup_path = if let Some(bytes) = &original {
+        Some(backup_servers_file(&path, bytes)?)
     } else {
         None
     };
     let contents = fastnbt::to_bytes(&root)
         .map_err(|error| format!("Could not prepare the Minecraft server list: {error}"))?;
-    atomic_file::write(&path, &contents, "Minecraft server list")?;
+    staging.write(&path, original.as_deref(), &contents)?;
 
     Ok(ServerEntryResult {
         action,
@@ -147,7 +159,11 @@ fn read_root(path: &Path) -> Result<HashMap<String, Value>, String> {
             path.display()
         )
     })?;
-    fastnbt::from_bytes(&contents).map_err(|error| {
+    parse_root(path, &contents)
+}
+
+fn parse_root(path: &Path, contents: &[u8]) -> Result<HashMap<String, Value>, String> {
+    fastnbt::from_bytes(contents).map_err(|error| {
         format!(
             "Could not read the Minecraft server list format at {}: {error}",
             path.display()
@@ -192,19 +208,14 @@ fn server_name(value: &Value) -> Option<&str> {
     }
 }
 
-fn backup_servers_file(path: &Path) -> Result<PathBuf, String> {
+fn backup_servers_file(path: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis())
         .unwrap_or_default();
     let backup_path =
         path.with_file_name(format!("servers.minecraft-setup-manager-{unique}.dat.bak"));
-    fs::copy(path, &backup_path).map_err(|error| {
-        format!(
-            "Could not back up the Minecraft server list to {}: {error}",
-            backup_path.display()
-        )
-    })?;
+    atomic_file::write(&backup_path, bytes, "server list backup")?;
     Ok(backup_path)
 }
 
@@ -213,6 +224,17 @@ mod tests {
     use std::env;
 
     use super::*;
+
+    fn ensure_server_entry(
+        game: &Path,
+        entry: Option<&ManifestServerEntry>,
+    ) -> Result<ServerEntryResult, String> {
+        let mut staging = Staging::begin(game.join("stage"))?;
+        let result = stage_server_entry(&mut staging, game, entry)?;
+        staging.check()?;
+        staging.swap()?;
+        Ok(result)
+    }
 
     #[test]
     fn creates_and_reuses_a_server_entry_without_losing_other_data() {

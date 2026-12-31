@@ -13,6 +13,7 @@ use crate::manifest::schema::{
     ManifestResourceHashes, ManifestResourceSource, ManifestResourceTarget, SetupManifest,
 };
 use crate::server::address::server_key;
+use crate::setup::Pending;
 use crate::system::{atomic_file, paths, APP_SUPPORT_NAME};
 
 const STATE_FILE_NAME: &str = "state.json";
@@ -45,6 +46,8 @@ struct SavedServerRecord {
     selected_profile: String,
     game_dir: Option<PathBuf>,
     installed: Option<InstalledManifestRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pending: Option<Pending>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -209,7 +212,30 @@ pub fn remember_manual_profile(
     write_state(&state)
 }
 
-pub fn record_installed_server(
+pub fn pending_setups() -> Result<Vec<(String, Pending)>, String> {
+    let _guard = lock_state()?;
+    Ok(read_state()?
+        .servers
+        .into_iter()
+        .filter_map(|s| s.pending.map(|p| (s.id, p)))
+        .collect())
+}
+
+pub fn set_pending(server_id: &str, pending: Option<Pending>) -> Result<(), String> {
+    let _guard = lock_state()?;
+    let mut state = read_state()?;
+    let server = state
+        .servers
+        .iter_mut()
+        .find(|s| s.id == server_id)
+        .ok_or("Missing saved server.")?;
+    server.pending = pending;
+    write_state(&state)
+}
+
+// Prepare the complete commit before the first swap. The setup lock excludes
+// every other state writer until this file has been published or discarded.
+pub fn prepare_installed_server(
     server_id: &str,
     selected_launcher: LauncherKind,
     selected_profile: &str,
@@ -217,7 +243,7 @@ pub fn record_installed_server(
     manifest: &SetupManifest,
     manifest_fingerprint: &str,
     resources: Vec<InstalledResourceSnapshot>,
-) -> Result<SavedServerEntry, String> {
+) -> Result<atomic_file::PreparedWrite, String> {
     let _guard = lock_state()?;
     let mut state = read_state()?;
     let now = timestamp();
@@ -246,11 +272,15 @@ pub fn record_installed_server(
         layout_version: CURRENT_INSTALL_LAYOUT_VERSION,
         resources: resources.into_iter().map(Into::into).collect(),
     });
+    record.pending = None;
     state.schema_version = 4;
-    let entry = record.clone().into();
-    write_state(&state)?;
+    prepare_state(&state)
+}
 
-    Ok(entry)
+// The rename is the only commit point. The caller must sync the directory
+// before discarding the files that a pending record could still refer to.
+pub fn record_installed_server(commit: atomic_file::PreparedWrite) -> Result<(), String> {
+    commit.rename()
 }
 
 fn cache_slot(id: &str, slot: usize) -> String {
@@ -286,6 +316,7 @@ pub fn upsert_checked_server(
             selected_profile: String::new(),
             game_dir: None,
             installed: None,
+            pending: None,
             approvals: vec![],
             manifest_url: String::new(),
             display_name: String::new(),
@@ -320,7 +351,10 @@ pub fn upsert_checked_server(
 fn read_state() -> Result<AppState, String> {
     let path = state_path()?;
 
-    if !path.is_file() {
+    if !path
+        .try_exists()
+        .map_err(|e| format!("Could not check saved servers: {e}"))?
+    {
         return Ok(AppState {
             schema_version: 1,
             servers: Vec::new(),
@@ -342,20 +376,18 @@ fn read_state() -> Result<AppState, String> {
 }
 
 fn write_state(state: &AppState) -> Result<(), String> {
-    let path = state_path()?;
-    let parent = path
-        .parent()
-        .ok_or_else(|| "Could not find the app data folder.".to_string())?;
+    prepare_state(state)?.publish()
+}
 
-    fs::create_dir_all(parent).map_err(|error| {
-        format!(
-            "Could not create the app data folder at {}: {error}",
-            parent.display()
-        )
-    })?;
+fn prepare_state(state: &AppState) -> Result<atomic_file::PreparedWrite, String> {
+    let path = state_path()?;
     let contents = serde_json::to_vec_pretty(state)
         .map_err(|error| format!("Could not prepare saved servers: {error}"))?;
-    atomic_file::write(&path, &contents, "saved server state")
+    atomic_file::prepare(&path, &contents, "saved server state")
+}
+
+pub fn sync_state_directory() -> Result<(), String> {
+    atomic_file::sync_parent(&state_path()?)
 }
 
 fn state_path() -> Result<PathBuf, String> {
@@ -502,7 +534,7 @@ mod tests {
                     hashes: r.hashes.clone(),
                 })
                 .collect();
-            record_installed_server(
+            prepare_installed_server(
                 &id,
                 request.launcher,
                 "visual",
@@ -515,6 +547,8 @@ mod tests {
                 &request.manifest_fingerprint,
                 resources,
             )
+            .unwrap()
+            .publish()
             .unwrap();
             assert!(
                 installed_server_snapshot(&id, std::path::Path::new("other"))

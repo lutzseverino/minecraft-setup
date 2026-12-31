@@ -6,9 +6,7 @@ use sha2::{Digest, Sha256};
 use crate::commands::{InstallPlan, LauncherDetection, LauncherDetectionStatus, LauncherKind};
 use crate::system::paths;
 
-use super::{
-    minecraft_profiles, LauncherAdapter, LauncherProfileResult, LauncherProfileValidation,
-};
+use super::{minecraft_profiles, LauncherAdapter, LauncherProfileValidation, PreparedProfile};
 
 pub struct SklauncherAdapter;
 const LAUNCHER_NAME: &str = "SKlauncher";
@@ -25,14 +23,23 @@ impl LauncherAdapter for SklauncherAdapter {
 }
 
 impl SklauncherAdapter {
+    pub fn prepare_profile(
+        &self,
+        plan: &InstallPlan,
+        game_dir: &Path,
+    ) -> Result<PreparedProfile, String> {
+        validate_profile_prerequisites(plan)?;
+        let profile_id = profile_id(plan);
+        minecraft_profiles::prepare_profile(plan, game_dir, &profile_id, LAUNCHER_NAME)
+    }
+
+    #[cfg(feature = "validation-tools")]
     pub fn ensure_profile(
         &self,
         plan: &InstallPlan,
         game_dir: &Path,
-    ) -> Result<LauncherProfileResult, String> {
-        validate_profile_prerequisites(plan)?;
-        let profile_id = profile_id(plan);
-        minecraft_profiles::ensure_profile(plan, game_dir, &profile_id, LAUNCHER_NAME)
+    ) -> Result<super::LauncherProfileResult, String> {
+        self.prepare_profile(plan, game_dir)?.apply()
     }
 
     pub fn validate_profile(

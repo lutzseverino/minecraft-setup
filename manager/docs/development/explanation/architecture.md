@@ -32,6 +32,7 @@ suite and golden fingerprints must match before a protocol update is accepted.
 - `src-tauri/capabilities/` grants the webview only the native updater and
   restart operations required by the root update UI.
 - `src-tauri/src/commands/` owns thin Tauri command handlers and shared DTOs.
+- `src-tauri/src/setup/` coordinates staging, commit and offline recovery.
 - `src-tauri/src/app_state/` owns saved servers and durable update state.
 - `src-tauri/src/server/` owns server address normalization, manifest discovery,
   and the optional setup-attestation exchange.
@@ -116,16 +117,33 @@ The player must consent before download and install. App update installation and
 Minecraft setup mutation are mutually excluded, and the app relaunches only
 after Tauri has verified and installed the signed artifact.
 
-Apply is idempotent and only advances durable installed state after a conformance
-pass verifies the loader version, launcher profile, setup receipt identity,
-optional server entry, and every selected resource hash. A failed post-check is
-reported as a failed setup and leaves the previous installed-state record intact.
+An automated run holds an exclusive file lock in app data. Other windows can
+open, but cannot apply, validate, undo or overwrite state during that run.
+Startup skips recovery when the lock is busy and shows a warning if recovery
+fails. Automated preview, apply, validation and setup-code redemption retry
+recovery before using the plan.
+
+Setup resolves each selected resource once. It checks ownership, stages verified
+downloads, the receipt and the merged server list in `instances/<hash>.setup`
+beside the server instance, then checks ownership again. The launcher and
+installed-state files are prepared beside their respective targets. The
+additive Fabric version file stays available for reuse.
+
+Before the first swap, `state.json` records the server's pending file changes,
+hashes and launcher entry. Setup moves each old file into staging
+and checks its hash again to catch edits made during the ownership check.
+It renames new files into place and updates the launcher. Local checks reuse
+the resolved resources without contacting Modrinth again. A single rename publishes the
+installed record and clears `pending`. Only cleanup remains after that commit.
+
+Errors before commit and crashes with a pending record use the same
+[offline recovery](safety-model.md#implications). Until recovery runs, Minecraft
+can see a mix of files. Unix syncs the affected directories after renames.
+Windows lacks a folder sync in the Rust standard library.
 
 Relocated SKlauncher workspaces, SKlauncher 4.0, and manual profile writes remain
 launcher-adapter work. Manifest trust pinning remains a manifest/app-state
-concern. Multi-step rollback remains a setup orchestration concern; today each
-owned write is atomic or backed up, and a failed run leaves installed state
-unchanged so the desired state can be repaired by rerunning it.
+concern.
 
 ## Implications
 

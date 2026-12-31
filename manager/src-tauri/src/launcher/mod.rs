@@ -6,6 +6,7 @@ mod sklauncher;
 use std::path::{Path, PathBuf};
 
 pub use manual::ManualLauncherAdapter;
+pub use minecraft_profiles::{PendingProfile, PreparedProfile};
 #[cfg(test)]
 pub(crate) use official_minecraft::tests::with_test_home;
 pub use official_minecraft::OfficialMinecraftLauncherAdapter;
@@ -35,7 +36,6 @@ pub enum LauncherProfileAction {
     Created,
     Updated,
     Unchanged,
-    Skipped,
 }
 
 #[derive(Debug, Clone)]
@@ -81,27 +81,17 @@ pub fn validate_base_prerequisites(plan: &InstallPlan) -> Result<(), String> {
     }
 }
 
-pub fn ensure_profile(
-    plan: &InstallPlan,
-    game_dir: &Path,
-) -> Result<LauncherProfileResult, String> {
+pub fn prepare_profile(plan: &InstallPlan, game_dir: &Path) -> Result<PreparedProfile, String> {
     match plan.launcher {
-        LauncherKind::Official => OfficialMinecraftLauncherAdapter.ensure_profile(plan, game_dir),
-        LauncherKind::Sklauncher => SklauncherAdapter.ensure_profile(plan, game_dir),
-        LauncherKind::Manual => {
-            let version_id = version::installed_version_id(plan);
-
-            Ok(LauncherProfileResult {
-                profile_id: plan.server_id.clone(),
-                launcher_profiles_path: None,
-                backup_path: None,
-                game_dir: game_dir.to_path_buf(),
-                version_id,
-                action: LauncherProfileAction::Skipped,
-                log: vec!["Launcher profile changes were skipped for manual setup.".to_string()],
-            })
-        }
+        LauncherKind::Official => OfficialMinecraftLauncherAdapter.prepare_profile(plan, game_dir),
+        LauncherKind::Sklauncher => SklauncherAdapter.prepare_profile(plan, game_dir),
+        LauncherKind::Manual => Err("Manual setup does not write launcher profiles.".into()),
     }
+}
+
+#[cfg(test)]
+fn ensure_profile(plan: &InstallPlan, game_dir: &Path) -> Result<LauncherProfileResult, String> {
+    prepare_profile(plan, game_dir)?.apply()
 }
 
 pub fn validate_profile(

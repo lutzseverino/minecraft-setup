@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::Path;
 use std::time::Duration;
@@ -54,7 +54,7 @@ pub fn download_to_path(
 ) -> Result<u64, String> {
     let response = get(url, description)?;
     let mut reader = response.take(max_bytes + 1);
-    let mut file = fs::File::create(path).map_err(|error| {
+    let mut file = fs::File::create_new(path).map_err(|error| {
         format!(
             "Could not create the temporary {description} at {}: {error}",
             path.display()
@@ -71,7 +71,7 @@ pub fn download_to_path(
         return Err(format!("The {description} is too large."));
     }
 
-    file.flush().map_err(|error| {
+    file.sync_all().map_err(|error| {
         let _ = fs::remove_file(path);
         format!("Could not finish saving the {description}: {error}")
     })?;
@@ -274,6 +274,7 @@ fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> PostE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
     #[test]
     fn only_a_real_404_signals_absence_and_only_json_200_supplies_bytes() {
         for (status, media, expected) in [

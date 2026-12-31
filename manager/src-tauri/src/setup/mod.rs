@@ -1,6 +1,11 @@
-use crate::app_state::InstalledResourceSnapshot;
+pub mod files;
+#[cfg(test)]
+mod interruptions;
+
+use crate::app_state::{self, InstalledResourceSnapshot};
 use crate::commands::InstallPlan;
 use crate::launcher::{self, LauncherProfileResult, LauncherProfileValidation};
+use crate::manifest::fetch::CheckedManifest;
 use crate::manifest::schema::SetupManifest;
 use crate::minecraft::fabric_installer::{self, LoaderInstallResult};
 use crate::minecraft::local_install::{self, LocalInstallResult, LocalValidationResult};
@@ -8,6 +13,11 @@ use crate::minecraft::managed_resources::{
     self, ManagedResourceAction, ManagedResourcesValidation,
 };
 use crate::minecraft::servers_dat::{self, ServerEntryResult, ServerEntryValidation};
+use crate::system::{path_safety, paths, APP_SUPPORT_NAME};
+use files::Staging;
+use serde::{Deserialize, Serialize};
+use std::fs::{self, File};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
 pub struct ClientSetupResult {
@@ -25,34 +35,185 @@ pub struct ClientSetupValidation {
     pub launcher_profile: LauncherProfileValidation,
 }
 
-pub fn prepare_client(
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Pending {
+    game_dir: PathBuf,
+    changes: Vec<files::Change>,
+    profile: Option<launcher::PendingProfile>,
+}
+
+fn try_lock() -> Result<Option<File>, String> {
+    let root = paths::app_support_dir(APP_SUPPORT_NAME)?;
+    path_safety::reject_symlink(&root, "app data folder")?;
+    fs::create_dir_all(&root).map_err(|e| format!("Could not create the app data folder: {e}"))?;
+    let path = path_safety::safe_child_path(&root, "setup.lock", "setup lock")?;
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+        .map_err(|e| format!("Could not open the setup lock: {e}"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(fs::TryLockError::WouldBlock) => Ok(None),
+        Err(fs::TryLockError::Error(error)) => Err(format!("Could not lock setup: {error}")),
+    }
+}
+
+pub fn lock() -> Result<File, String> {
+    try_lock()?
+        .ok_or_else(|| "Setup is running in another window. Try again when it finishes.".into())
+}
+
+pub fn recover_at_startup() -> Result<(), String> {
+    if let Some(_lock) = try_lock()? {
+        recover()?;
+    }
+    Ok(())
+}
+
+pub fn lock_and_recover() -> Result<File, String> {
+    let lock = lock()?;
+    recover()?;
+    Ok(lock)
+}
+
+fn recover() -> Result<(), String> {
+    undo_pending().map_err(|error| format!("Could not finish restoring setup. Close Minecraft and the launcher, free some disk space and open the manager again. {error}"))
+}
+
+fn undo_pending() -> Result<(), String> {
+    for (id, pending) in app_state::pending_setups()? {
+        let game = pending.game_dir;
+        let name = game
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or("Missing game folder name.")?;
+        if local_install::game_directory_path(&id, name)? != game {
+            return Err("The saved game folder has moved.".into());
+        }
+        let staging = Staging {
+            dir: files::setup_dir(&game)?,
+            changes: pending.changes,
+        };
+        staging.undo(&game)?;
+        if let Some(profile) = pending.profile {
+            profile.undo()?;
+            step()?;
+        }
+        step()?;
+        app_state::set_pending(&id, None)?;
+        let _ = fs::remove_dir_all(staging.dir);
+    }
+    Ok(())
+}
+
+pub fn install(plan: &InstallPlan, document: &CheckedManifest) -> Result<Vec<String>, String> {
+    let game = local_install::game_directory_path(&plan.server_id, &plan.game_directory_name)?;
+    let dir = files::setup_dir(&game)?;
+    // A previous commit may still be waiting for its directory sync.
+    app_state::sync_state_directory()?;
+    let mut staging = Staging::begin(dir.clone())?;
+    let mut result = run(plan, document, game, &mut staging);
+    match &mut result {
+        Err(_) => recover()?,
+        Ok(log) => {
+            if let Err(error) = app_state::sync_state_directory() {
+                log.push(format!("Setup was saved but the disk could not confirm it. Kept recovery files. {error}"));
+                return result;
+            }
+        }
+    }
+    // Past the commit point, cleanup failures cannot fail setup.
+    if step().is_ok() {
+        let _ = fs::remove_dir_all(dir);
+    }
+    result
+}
+
+fn run(
     plan: &InstallPlan,
-    manifest: &SetupManifest,
-) -> Result<ClientSetupResult, String> {
+    document: &CheckedManifest,
+    game: PathBuf,
+    staging: &mut Staging,
+) -> Result<Vec<String>, String> {
+    let manifest = &document.manifest;
     launcher::validate_base_prerequisites(plan)?;
     let loader_install = fabric_installer::ensure_loader(plan)?;
     launcher::validate_profile_prerequisites(plan)?;
-
-    let local_install = local_install::prepare_local_install(plan, manifest)?;
+    let resources = managed_resources::resolve_resources(plan, manifest)?;
+    step()?;
+    let local_install =
+        local_install::prepare_local_install(plan, manifest, &resources, game, staging)?;
+    let game = &local_install.game_dir;
     let server_entry =
-        servers_dat::ensure_server_entry(&local_install.game_dir, manifest.server_entry.as_ref())?;
-    let launcher_profile = launcher::ensure_profile(plan, &local_install.game_dir)?;
-
-    Ok(ClientSetupResult {
+        servers_dat::stage_server_entry(staging, game, manifest.server_entry.as_ref())?;
+    let profile = launcher::prepare_profile(plan, game)?;
+    let installed = installed_resources(manifest, &plan.profile, &local_install)?;
+    let commit = app_state::prepare_installed_server(
+        &plan.server_id,
+        plan.launcher,
+        &plan.profile,
+        game.clone(),
+        manifest,
+        &document.manifest_fingerprint,
+        installed,
+    )?;
+    staging.check()?;
+    step()?;
+    app_state::set_pending(
+        &plan.server_id,
+        Some(Pending {
+            game_dir: game.clone(),
+            changes: staging.changes.clone(),
+            profile: profile.pending.clone(),
+        }),
+    )?;
+    step()?;
+    staging.swap()?;
+    let launcher_profile = profile.apply()?;
+    step()?;
+    let validation = validate_resolved(plan, manifest, &resources)?;
+    crate::commands::ensure_validation_passed(
+        &crate::minecraft::validation::validate_client_setup(plan, &validation),
+    )?;
+    let result = ClientSetupResult {
         loader_install,
         local_install,
         server_entry,
         launcher_profile,
-    })
+    };
+    let log = crate::minecraft::install_log(plan, &result);
+    step()?;
+    app_state::record_installed_server(commit)?;
+    Ok(log)
 }
+
+#[cfg(not(test))]
+pub(crate) fn step() -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(test)]
+pub(crate) use interruptions::step;
 
 pub fn validate_client(
     plan: &InstallPlan,
     manifest: &SetupManifest,
 ) -> Result<ClientSetupValidation, String> {
+    let resources = managed_resources::resolve_resources(plan, manifest)?;
+    validate_resolved(plan, manifest, &resources)
+}
+
+fn validate_resolved(
+    plan: &InstallPlan,
+    manifest: &SetupManifest,
+    resources: &[managed_resources::ResolvedManagedResource],
+) -> Result<ClientSetupValidation, String> {
     let local_install = local_install::validate_local_install(plan, manifest)?;
     let managed_resources =
-        managed_resources::validate_plan_resources(plan, manifest, &local_install.game_dir)?;
+        managed_resources::validate_plan_resources(resources, &local_install.game_dir)?;
     let server_entry = servers_dat::validate_server_entry(
         &local_install.game_dir,
         manifest.server_entry.as_ref(),

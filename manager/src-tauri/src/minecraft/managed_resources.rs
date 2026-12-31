@@ -14,7 +14,7 @@ use crate::manifest::schema::{
     SetupManifest,
 };
 use crate::minecraft::modrinth;
-use crate::system::atomic_file;
+use crate::setup::{files::Staging, step};
 
 const MAX_RESOURCE_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_TOTAL_RESOURCE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
@@ -47,7 +47,7 @@ pub struct ManagedResourcesValidation {
 }
 
 #[derive(Debug)]
-struct ResolvedManagedResource {
+pub struct ResolvedManagedResource {
     resource_id: String,
     target: SetupActionTarget,
     url: String,
@@ -56,13 +56,12 @@ struct ResolvedManagedResource {
     size: Option<u64>,
 }
 
-pub fn apply_plan_resource_actions(
+pub fn stage_resources(
     plan: &InstallPlan,
-    manifest: &SetupManifest,
+    resources: &[ResolvedManagedResource],
     game_dir: &Path,
+    staging: &mut Staging,
 ) -> Result<Vec<ManagedResourceResult>, String> {
-    let resources = resolve_resources(plan, manifest)?;
-    validate_unique_destinations(&resources)?;
     let known_total = resources
         .iter()
         .filter_map(|resource| resource.size)
@@ -72,36 +71,73 @@ pub fn apply_plan_resource_actions(
         return Err("The setup requests more than 2 GB of downloads.".to_string());
     }
 
-    let mut remaining_download_bytes = MAX_TOTAL_RESOURCE_BYTES;
     let mut results = Vec::with_capacity(resources.len());
-    for resource in &resources {
-        let (result, downloaded_bytes) =
-            sync_resource(resource, plan, game_dir, remaining_download_bytes)?;
-        remaining_download_bytes = remaining_download_bytes
-            .checked_sub(downloaded_bytes)
-            .ok_or_else(|| "The setup download size is too large.".to_string())?;
-        results.push(result);
+    let mut downloads = Vec::new();
+    for resource in resources {
+        let path = managed_file_path(game_dir, resource.target, &resource.file_name)?;
+        let action = if path.is_file() && file_matches_hashes(&path, &resource.hashes)? {
+            ManagedResourceAction::Verified
+        } else {
+            let old = if path.exists() {
+                let unowned = || {
+                    format!("Cannot update {} because {} was changed or is not owned by this app. Move the file aside and try again.", resource.resource_id, path.display())
+                };
+                let previous = previous_hashes(plan, resource).ok_or_else(unowned)?;
+                if !path.is_file() || !file_matches_hashes(&path, previous)? {
+                    return Err(unowned());
+                }
+                Some(previous.clone())
+            } else {
+                None
+            };
+            let staged = staging.add(&path, old, Some(resource.hashes.clone()));
+            downloads.push((resource, staged));
+            ManagedResourceAction::Downloaded
+        };
+        results.push(ManagedResourceResult {
+            resource_id: resource.resource_id.clone(),
+            action,
+            path: Some(path),
+            file_name: Some(resource.file_name.clone()),
+            hashes: Some(resource.hashes.clone()),
+        });
+    }
+    let mut remaining = MAX_TOTAL_RESOURCE_BYTES;
+    for (resource, staged) in downloads {
+        if remaining == 0 {
+            return Err("The setup requests more than 2 GB of downloads.".to_string());
+        }
+        remaining -= http_client::download_to_path(
+            &resource.url,
+            &staged,
+            MAX_RESOURCE_BYTES.min(remaining),
+            "setup resource",
+        )?;
+        if !file_matches_hashes(&staged, &resource.hashes)? {
+            return Err(format!(
+                "Downloaded resource {} did not match its expected hash.",
+                resource.resource_id
+            ));
+        }
+        step()?;
     }
     let protected_paths = results
         .iter()
         .filter_map(|result| result.path.clone())
         .collect::<HashSet<_>>();
-    results.extend(remove_stale_resources(plan, game_dir, &protected_paths)?);
+    results.extend(stage_removals(plan, game_dir, &protected_paths, staging)?);
 
     Ok(results)
 }
 
 pub fn validate_plan_resources(
-    plan: &InstallPlan,
-    manifest: &SetupManifest,
+    resources: &[ResolvedManagedResource],
     game_dir: &Path,
 ) -> Result<ManagedResourcesValidation, String> {
-    let resources = resolve_resources(plan, manifest)?;
-    validate_unique_destinations(&resources)?;
     let mut valid = 0;
     let mut issues = Vec::new();
 
-    for resource in &resources {
+    for resource in resources {
         let path = managed_file_path(game_dir, resource.target, &resource.file_name)?;
         if !path.is_file() {
             issues.push(format!("{} is missing.", resource.file_name));
@@ -124,11 +160,11 @@ pub fn validate_plan_resources(
     })
 }
 
-fn resolve_resources(
+pub fn resolve_resources(
     plan: &InstallPlan,
     manifest: &SetupManifest,
 ) -> Result<Vec<ResolvedManagedResource>, String> {
-    manifest
+    let resources = manifest
         .resources
         .iter()
         .filter(|resource| {
@@ -145,7 +181,9 @@ fn resolve_resources(
             })
         })
         .map(|resource| resolve_resource(resource, plan))
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    validate_unique_destinations(&resources)?;
+    Ok(resources)
 }
 
 fn resolve_resource(
@@ -191,99 +229,11 @@ fn validate_unique_destinations(resources: &[ResolvedManagedResource]) -> Result
     Ok(())
 }
 
-fn sync_resource(
+fn previous_hashes<'a>(
+    plan: &'a InstallPlan,
     resource: &ResolvedManagedResource,
-    plan: &InstallPlan,
-    game_dir: &Path,
-    remaining_download_bytes: u64,
-) -> Result<(ManagedResourceResult, u64), String> {
-    let path = managed_file_path(game_dir, resource.target, &resource.file_name)?;
-    crate::system::path_safety::reject_symlink(&path, "managed resource file")?;
-
-    if path.exists() && !path.is_file() {
-        return Err(format!(
-            "Cannot install {} because {} is not a regular file.",
-            resource.resource_id,
-            path.display()
-        ));
-    }
-
-    if path.is_file() && file_matches_hashes(&path, &resource.hashes)? {
-        return Ok((
-            ManagedResourceResult {
-                resource_id: resource.resource_id.clone(),
-                action: ManagedResourceAction::Verified,
-                path: Some(path),
-                file_name: Some(resource.file_name.clone()),
-                hashes: Some(resource.hashes.clone()),
-            },
-            0,
-        ));
-    }
-
-    if path.is_file() && !can_replace_managed_file(plan, resource, &path)? {
-        return Err(format!(
-            "Cannot update {} because {} was changed or is not owned by this app. Move the file aside and try again.",
-            resource.resource_id,
-            path.display()
-        ));
-    }
-
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("Managed resource path {} has no parent.", path.display()))?;
-    fs::create_dir_all(parent).map_err(|error| {
-        format!(
-            "Could not create managed resource folder at {}: {error}",
-            parent.display()
-        )
-    })?;
-    let temp_path = path.with_file_name(format!(
-        ".minecraft-setup-manager-{}.tmp",
-        resource.file_name
-    ));
-    if remaining_download_bytes == 0 {
-        return Err("The setup requests more than 2 GB of downloads.".to_string());
-    }
-    let downloaded_bytes = http_client::download_to_path(
-        &resource.url,
-        &temp_path,
-        MAX_RESOURCE_BYTES.min(remaining_download_bytes),
-        "setup resource",
-    )?;
-
-    if !file_matches_hashes(&temp_path, &resource.hashes)? {
-        let _ = fs::remove_file(&temp_path);
-        return Err(format!(
-            "Downloaded resource {} did not match its expected hash.",
-            resource.resource_id
-        ));
-    }
-
-    atomic_file::replace_file(
-        &temp_path,
-        &path,
-        &format!("managed resource {}", resource.resource_id),
-    )?;
-
-    Ok((
-        ManagedResourceResult {
-            resource_id: resource.resource_id.clone(),
-            action: ManagedResourceAction::Downloaded,
-            path: Some(path),
-            file_name: Some(resource.file_name.clone()),
-            hashes: Some(resource.hashes.clone()),
-        },
-        downloaded_bytes,
-    ))
-}
-
-fn can_replace_managed_file(
-    plan: &InstallPlan,
-    resource: &ResolvedManagedResource,
-    path: &Path,
-) -> Result<bool, String> {
-    let previous_hashes = plan.actions.iter().find_map(|action| {
+) -> Option<&'a ManifestResourceHashes> {
+    plan.actions.iter().find_map(|action| {
         (matches!(action.kind, SetupActionKind::RemoveResource)
             && matches!(action.status, SetupActionStatus::Ready)
             && action.resource_id.as_deref() == Some(resource.resource_id.as_str())
@@ -291,18 +241,14 @@ fn can_replace_managed_file(
             && action.file_name.as_deref() == Some(resource.file_name.as_str()))
         .then_some(action.expected_hashes.as_ref())
         .flatten()
-    });
-
-    match previous_hashes {
-        Some(hashes) => file_matches_hashes(path, hashes),
-        None => Ok(false),
-    }
+    })
 }
 
-fn remove_stale_resources(
+fn stage_removals(
     plan: &InstallPlan,
     game_dir: &Path,
     protected_paths: &HashSet<PathBuf>,
+    staging: &mut Staging,
 ) -> Result<Vec<ManagedResourceResult>, String> {
     plan.actions
         .iter()
@@ -365,13 +311,7 @@ fn remove_stale_resources(
                 });
             }
 
-            fs::remove_file(&path).map_err(|error| {
-                format!(
-                    "Could not remove managed resource {} at {}: {error}",
-                    resource_id,
-                    path.display()
-                )
-            })?;
+            staging.add(&path, Some(expected_hashes.clone()), None);
 
             Ok(ManagedResourceResult {
                 resource_id,
@@ -388,7 +328,7 @@ fn has_expected_hash(hashes: &ManifestResourceHashes) -> bool {
     hashes.sha512.is_some() || hashes.sha256.is_some()
 }
 
-fn file_matches_hashes(path: &Path, hashes: &ManifestResourceHashes) -> Result<bool, String> {
+pub fn file_matches_hashes(path: &Path, hashes: &ManifestResourceHashes) -> Result<bool, String> {
     let mut checked = false;
     if let Some(expected) = &hashes.sha512 {
         checked = true;
@@ -436,7 +376,7 @@ where
     Ok(hex_digest(&digest.finalize()))
 }
 
-fn hex_digest(bytes: &[u8]) -> String {
+pub(crate) fn hex_digest(bytes: &[u8]) -> String {
     let mut output = String::with_capacity(bytes.len() * 2);
 
     for byte in bytes {
@@ -473,7 +413,7 @@ fn managed_file_path(
     )?;
     let target_dir = game_dir.join(target_dir_name(target));
     crate::system::path_safety::reject_symlink(&target_dir, "managed resource folder")?;
-    Ok(target_dir.join(file_name))
+    crate::system::path_safety::safe_child_path(&target_dir, file_name, "managed resource file")
 }
 
 fn is_safe_file_name(file_name: &str) -> bool {
@@ -517,6 +457,20 @@ mod tests {
     };
 
     use super::*;
+
+    fn apply_plan_resource_actions(
+        plan: &InstallPlan,
+        manifest: &SetupManifest,
+        game: &Path,
+    ) -> Result<Vec<ManagedResourceResult>, String> {
+        let mut staging = Staging::begin(game.join("stage"))?;
+        fs::create_dir_all(game.join("mods")).unwrap();
+        let resources = resolve_resources(plan, manifest)?;
+        let results = stage_resources(plan, &resources, game, &mut staging)?;
+        staging.check()?;
+        staging.swap()?;
+        Ok(results)
+    }
 
     #[test]
     fn applies_stale_resource_removal_inside_managed_target_dir() {
@@ -657,7 +611,7 @@ mod tests {
     }
 
     #[test]
-    fn retry_records_a_verified_download_for_removal_on_profile_switch() {
+    fn records_a_verified_download_for_removal_on_profile_switch() {
         use crate::app_state::{installed_server_snapshot, upsert_checked_server};
         use crate::commands::{start_install, InstallPlanRequest};
         use crate::manifest::fetch::{tests::fixture, CheckedManifest};
@@ -703,12 +657,14 @@ mod tests {
             fs::write(&list, b"invalid NBT").unwrap();
             assert!(start_install(request.clone()).is_err());
             let file = game.join("config/visual.txt");
-            assert_eq!(fs::read(&file).unwrap(), b"approved");
+            assert!(!file.exists());
             assert!(installed_server_snapshot(&server.id, &game)
                 .unwrap()
                 .is_none());
 
             fs::remove_file(list).unwrap();
+            // A matching file already present on retry must still be tracked.
+            fs::write(&file, b"approved").unwrap();
             start_install(request.clone()).unwrap();
             let installed = installed_server_snapshot(&server.id, &game)
                 .unwrap()

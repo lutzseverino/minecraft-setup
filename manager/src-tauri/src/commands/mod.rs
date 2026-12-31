@@ -25,6 +25,7 @@ pub fn resolve_server_manifest(
 ) -> Result<ResolvedServerManifest, String> {
     let (address, documents) =
         manifest::fetch::discover(&request.address, crate::http_client::setup_document)?;
+    let _lock = setup::lock()?;
     let server = crate::app_state::upsert_checked_server(&address, &documents)?;
     let selected = documents
         .iter()
@@ -41,33 +42,17 @@ pub fn resolve_server_manifest(
 
 #[tauri::command]
 pub fn get_install_plan(request: InstallPlanRequest) -> Result<InstallPlan, String> {
+    let _lock = automated_setup_lock(&request)?;
     let (plan, _) = build_plan_context(&request)?;
     Ok(plan)
 }
 
 #[tauri::command]
 pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, String> {
+    let _lock = automated_setup_lock(&request)?;
     let (plan, document) = build_plan_context(&request)?;
     planner::ensure_plan_is_supported(&plan)?;
-    let client_setup = setup::prepare_client(&plan, &document.manifest)?;
-    let validation = setup::validate_client(&plan, &document.manifest)?;
-    let validation_result = minecraft::validation::validate_client_setup(&plan, &validation);
-    ensure_validation_passed(&validation_result)?;
-    let installed_resources = setup::installed_resources(
-        &document.manifest,
-        &request.profile,
-        &client_setup.local_install,
-    )?;
-    let log = minecraft::install_log(&plan, &client_setup);
-    crate::app_state::record_installed_server(
-        &request.server_id,
-        request.launcher,
-        &request.profile,
-        client_setup.local_install.game_dir.clone(),
-        &document.manifest,
-        &document.manifest_fingerprint,
-        installed_resources,
-    )?;
+    let log = setup::install(&plan, &document)?;
 
     Ok(InstallProgress {
         phase: InstallPhase::Complete,
@@ -79,6 +64,7 @@ pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Str
 
 #[tauri::command]
 pub fn validate_installation(request: InstallPlanRequest) -> Result<ValidationResult, String> {
+    let _lock = automated_setup_lock(&request)?;
     let (plan, document) = build_plan_context(&request)?;
     let validation = setup::validate_client(&plan, &document.manifest)?;
 
@@ -100,6 +86,7 @@ pub async fn pick_game_folder(app: tauri::AppHandle) -> Result<Option<std::path:
 
 #[tauri::command]
 pub fn select_manual_profile(request: InstallPlanRequest) -> Result<(), String> {
+    let _lock = setup::lock()?;
     let (plan, document) = build_plan_context(&request)?;
     crate::app_state::remember_manual_profile(&plan.server_id, &plan.profile, &document)
 }
@@ -118,6 +105,7 @@ pub fn redeem_setup_attestation(
     request: RedeemSetupAttestationRequest,
 ) -> Result<SetupAttestationReceipt, crate::http_client::PostError> {
     let install_request = request.install;
+    let _lock = automated_setup_lock(&install_request)?;
     let (plan, document) = build_plan_context(&install_request)?;
     if matches!(plan.launcher, LauncherKind::Manual) {
         let dir = request
@@ -152,6 +140,13 @@ pub fn redeem_setup_attestation(
     Ok(SetupAttestationReceipt {
         manifest_fingerprint: document.manifest_fingerprint,
     })
+}
+
+fn automated_setup_lock(request: &InstallPlanRequest) -> Result<Option<std::fs::File>, String> {
+    match request.launcher {
+        LauncherKind::Manual => Ok(None),
+        LauncherKind::Official | LauncherKind::Sklauncher => setup::lock_and_recover().map(Some),
+    }
 }
 
 fn build_plan_context(
@@ -195,7 +190,7 @@ fn ensure_manifest_was_approved(expected: &str, actual: &str) -> Result<(), Stri
     }
 }
 
-fn ensure_validation_passed(result: &ValidationResult) -> Result<(), String> {
+pub(crate) fn ensure_validation_passed(result: &ValidationResult) -> Result<(), String> {
     if result.overall != ValidationStatus::Fail {
         return Ok(());
     }
@@ -208,7 +203,7 @@ fn ensure_validation_passed(result: &ValidationResult) -> Result<(), String> {
         .collect::<Vec<_>>()
         .join(", ");
     Err(format!(
-        "Setup changed the local files, but these checks still failed: {failed}. Run setup again to repair them."
+        "These setup checks failed: {failed}. Run setup again to repair them."
     ))
 }
 

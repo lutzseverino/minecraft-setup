@@ -7,7 +7,8 @@ use sha2::{Digest, Sha256};
 use crate::commands::InstallPlan;
 use crate::manifest::schema::SetupManifest;
 use crate::minecraft::managed_resources::{self, ManagedResourceAction};
-use crate::system::{atomic_file, paths, APP_SUPPORT_NAME};
+use crate::setup::files::{exists, Staging};
+use crate::system::{atomic_file, path_safety, paths, APP_SUPPORT_NAME};
 
 const RECEIPT_FILE_NAME: &str = "minecraft-setup-manager.json";
 
@@ -50,42 +51,29 @@ struct SetupReceipt<'a> {
 pub fn prepare_local_install(
     plan: &InstallPlan,
     manifest: &SetupManifest,
+    resources: &[managed_resources::ResolvedManagedResource],
+    game_dir: PathBuf,
+    staging: &mut Staging,
 ) -> Result<LocalInstallResult, String> {
-    let game_dir = game_directory_path(&plan.server_id, &plan.game_directory_name)?;
-    let mods_dir = game_dir.join("mods");
-    let resourcepacks_dir = game_dir.join("resourcepacks");
-    let shaderpacks_dir = game_dir.join("shaderpacks");
-    let config_dir = game_dir.join("config");
+    for name in ["mods", "resourcepacks", "shaderpacks", "config"] {
+        let dir = path_safety::safe_child_path(&game_dir, name, "resource folder")?;
+        fs::create_dir_all(&dir)
+            .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
+        atomic_file::sync_parent(&dir)?;
+    }
+    atomic_file::sync_parent(&game_dir)?;
+    atomic_file::sync_parent(game_dir.parent().unwrap())?;
 
-    fs::create_dir_all(&mods_dir).map_err(|error| {
-        format!(
-            "Could not create the mods folder at {}: {error}",
-            mods_dir.display()
+    let resource_results = managed_resources::stage_resources(plan, resources, &game_dir, staging)?;
+    let receipt_path = path_safety::safe_child_path(&game_dir, RECEIPT_FILE_NAME, "setup receipt")?;
+    let original = if exists(&receipt_path)? {
+        Some(
+            fs::read(&receipt_path)
+                .map_err(|e| format!("Could not read the setup receipt: {e}"))?,
         )
-    })?;
-    fs::create_dir_all(&resourcepacks_dir).map_err(|error| {
-        format!(
-            "Could not create the resource packs folder at {}: {error}",
-            resourcepacks_dir.display()
-        )
-    })?;
-    fs::create_dir_all(&shaderpacks_dir).map_err(|error| {
-        format!(
-            "Could not create the shader packs folder at {}: {error}",
-            shaderpacks_dir.display()
-        )
-    })?;
-    fs::create_dir_all(&config_dir).map_err(|error| {
-        format!(
-            "Could not create the config folder at {}: {error}",
-            config_dir.display()
-        )
-    })?;
-
-    let resource_results =
-        managed_resources::apply_plan_resource_actions(plan, manifest, &game_dir)?;
-
-    let receipt_path = game_dir.join(RECEIPT_FILE_NAME);
+    } else {
+        None
+    };
     let receipt = SetupReceipt {
         manifest_id: &manifest.id,
         manifest_version: &manifest.manifest_version,
@@ -103,7 +91,7 @@ pub fn prepare_local_install(
     };
     let receipt_json = serde_json::to_string_pretty(&receipt)
         .map_err(|error| format!("Could not prepare the setup receipt: {error}"))?;
-    atomic_file::write(&receipt_path, receipt_json.as_bytes(), "setup receipt")?;
+    staging.write(&receipt_path, original.as_deref(), receipt_json.as_bytes())?;
 
     let mut log = vec![
         "Created the separate game folder.".to_string(),

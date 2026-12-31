@@ -6,6 +6,33 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::path_safety;
 
 pub fn write(path: &Path, contents: &[u8], description: &str) -> Result<(), String> {
+    prepare(path, contents, description)?.publish()
+}
+
+pub struct PreparedWrite {
+    temp: PathBuf,
+    target: PathBuf,
+    description: String,
+}
+
+impl PreparedWrite {
+    pub fn publish(self) -> Result<(), String> {
+        self.rename()?;
+        sync_parent(&self.target)
+    }
+
+    pub fn rename(&self) -> Result<(), String> {
+        rename(&self.temp, &self.target, &self.description)
+    }
+}
+
+impl Drop for PreparedWrite {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.temp);
+    }
+}
+
+pub fn prepare(path: &Path, contents: &[u8], description: &str) -> Result<PreparedWrite, String> {
     let parent = path
         .parent()
         .ok_or_else(|| format!("Could not find the folder for the {description}."))?;
@@ -17,58 +44,45 @@ pub fn write(path: &Path, contents: &[u8], description: &str) -> Result<(), Stri
     })?;
     path_safety::reject_symlink(path, description)?;
 
-    let temp_path = temporary_sibling(path, "tmp");
-    let result = write_temporary(&temp_path, contents, description)
-        .and_then(|()| replace_file(&temp_path, path, description));
-
-    if result.is_err() {
-        let _ = fs::remove_file(&temp_path);
-    }
-
-    result
+    let write = PreparedWrite {
+        temp: temporary_sibling(path),
+        target: path.into(),
+        description: description.into(),
+    };
+    write_temporary(&write.temp, contents, description)?;
+    Ok(write)
 }
 
-pub fn replace_file(temp_path: &Path, target_path: &Path, description: &str) -> Result<(), String> {
-    path_safety::reject_symlink(target_path, description)?;
-    let initial_error = match fs::rename(temp_path, target_path) {
-        Ok(()) => return Ok(()),
-        Err(error) => error,
-    };
-
-    if !target_path.exists() {
-        return Err(format!(
-            "Could not install the {description} at {}: {initial_error}",
-            target_path.display()
-        ));
+pub fn replace_file(source: &Path, target: &Path, description: &str) -> Result<(), String> {
+    rename(source, target, description)?;
+    sync_parent(target)?;
+    if source.parent() != target.parent() {
+        sync_parent(source)?;
     }
+    Ok(())
+}
 
-    let backup_path = temporary_sibling(target_path, "replace-backup");
-    fs::rename(target_path, &backup_path).map_err(|error| {
+fn rename(source: &Path, target: &Path, description: &str) -> Result<(), String> {
+    path_safety::reject_symlink(source, description)?;
+    path_safety::reject_symlink(target, description)?;
+    fs::rename(source, target).map_err(|error| {
         format!(
-            "Could not prepare to replace the {description} at {}: {error}",
-            target_path.display()
-        )
-    })?;
-
-    if let Err(error) = fs::rename(temp_path, target_path) {
-        let restore_result = fs::rename(&backup_path, target_path);
-        return Err(match restore_result {
-            Ok(()) => format!(
-                "Could not replace the {description}; the old file was restored: {error}"
-            ),
-            Err(restore_error) => format!(
-                "Could not replace the {description}, and its backup at {} could not be restored: {error}; {restore_error}",
-                backup_path.display()
-            ),
-        });
-    }
-
-    fs::remove_file(&backup_path).map_err(|error| {
-        format!(
-            "The {description} was saved, but its temporary backup at {} could not be removed: {error}",
-            backup_path.display()
+            "Could not install the {description} at {}: {error}",
+            target.display()
         )
     })
+}
+
+pub fn sync_parent(path: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    if let Some(parent) = path.parent() {
+        fs::File::open(parent)
+            .and_then(|dir| dir.sync_all())
+            .map_err(|error| format!("Could not sync {}: {error}", parent.display()))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
 }
 
 fn write_temporary(path: &Path, contents: &[u8], description: &str) -> Result<(), String> {
@@ -83,7 +97,7 @@ fn write_temporary(path: &Path, contents: &[u8], description: &str) -> Result<()
         .map_err(|error| format!("Could not finish writing the temporary {description}: {error}"))
 }
 
-fn temporary_sibling(path: &Path, suffix: &str) -> PathBuf {
+fn temporary_sibling(path: &Path) -> PathBuf {
     let file_name = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -93,7 +107,7 @@ fn temporary_sibling(path: &Path, suffix: &str) -> PathBuf {
         .map(|duration| duration.as_nanos())
         .unwrap_or_default();
     path.with_file_name(format!(
-        ".minecraft-setup-manager-{file_name}-{}-{unique}.{suffix}",
+        ".minecraft-setup-manager-{file_name}-{}-{unique}.tmp",
         std::process::id()
     ))
 }

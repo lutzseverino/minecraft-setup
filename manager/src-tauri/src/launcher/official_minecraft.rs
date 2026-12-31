@@ -3,9 +3,7 @@ use std::path::Path;
 use crate::commands::{InstallPlan, LauncherDetection, LauncherDetectionStatus, LauncherKind};
 use crate::system::paths;
 
-use super::{
-    minecraft_profiles, LauncherAdapter, LauncherProfileResult, LauncherProfileValidation,
-};
+use super::{minecraft_profiles, LauncherAdapter, LauncherProfileValidation, PreparedProfile};
 
 pub struct OfficialMinecraftLauncherAdapter;
 const LAUNCHER_NAME: &str = "Minecraft Launcher";
@@ -56,12 +54,21 @@ impl LauncherAdapter for OfficialMinecraftLauncherAdapter {
 }
 
 impl OfficialMinecraftLauncherAdapter {
+    pub fn prepare_profile(
+        &self,
+        plan: &InstallPlan,
+        game_dir: &Path,
+    ) -> Result<PreparedProfile, String> {
+        minecraft_profiles::prepare_profile(plan, game_dir, &plan.server_id, LAUNCHER_NAME)
+    }
+
+    #[cfg(test)]
     pub fn ensure_profile(
         &self,
         plan: &InstallPlan,
         game_dir: &Path,
-    ) -> Result<LauncherProfileResult, String> {
-        minecraft_profiles::ensure_profile(plan, game_dir, &plan.server_id, LAUNCHER_NAME)
+    ) -> Result<super::LauncherProfileResult, String> {
+        self.prepare_profile(plan, game_dir)?.apply()
     }
 
     pub fn validate_profile(
