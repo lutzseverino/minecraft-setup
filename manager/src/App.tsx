@@ -124,6 +124,7 @@ export default function App() {
           {wizard.step === "done" && wizard.plan && wizard.validationResult ? (
             <DoneScreen
               codeResult={wizard.codeResult}
+              isAppUpdating={updater.isUpdating}
               isSendingCode={wizard.isValidating}
               onBackToSteps={() => wizard.setStep("install")}
               onExportReport={() => void wizard.exportReport()}

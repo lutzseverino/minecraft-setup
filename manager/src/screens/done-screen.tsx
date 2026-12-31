@@ -28,6 +28,7 @@ import type {
 
 type DoneScreenProps = Readonly<{
   codeResult: SetupCodeResult | null;
+  isAppUpdating: boolean;
   isSendingCode: boolean;
   onBackToSteps: () => void;
   onExportReport: () => void;
@@ -48,6 +49,7 @@ const checkTone = {
 
 export function DoneScreen({
   codeResult,
+  isAppUpdating,
   isSendingCode,
   onBackToSteps,
   onExportReport,
@@ -62,7 +64,8 @@ export function DoneScreen({
   const { t } = useTranslation();
   const isReady = result.overall !== "fail";
   const codeFailed = codeResult?.accepted === false;
-  const canSendCode = !isSendingCode && setupCode.trim() !== "";
+  const canSendCode =
+    !isAppUpdating && !isSendingCode && setupCode.trim() !== "";
   // A problem must not hide below the checks that passed.
   const checks = [...result.checks].sort(
     (a, b) => Number(b.status === "fail") - Number(a.status === "fail"),

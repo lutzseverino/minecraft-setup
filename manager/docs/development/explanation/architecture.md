@@ -76,9 +76,12 @@ channel and public key without requiring signing secrets during ordinary CI.
 Server-specific facts come from setup manifests. The frontend may display resolved
 manifest data, but it must not carry server-specific catalogs.
 
-Tauri commands parse command input, call backend modules, and return DTOs. They
-should stay thin. Real installer behavior belongs below command handlers, behind
-service modules or launcher adapters.
+Tauri commands run off the window thread so the wizard can repaint while setup
+works. Disk-only commands use `#[tauri::command(async)]`. Commands that
+can reach `reqwest::blocking` use `commands/network.rs` to run the whole operation
+on Tauri's blocking pool. Calling that client directly in an async task can panic.
+The folder picker uses an async command. Installer behavior belongs below
+these handlers, behind service modules or launcher adapters.
 
 Launcher adapters may inspect or update launcher-specific profile data. They
 must not resolve Modrinth projects, choose Fabric files, or make manifest policy
@@ -131,6 +134,8 @@ after Tauri has verified and installed the signed artifact.
 
 An automated run holds an exclusive file lock in app data. Other windows can
 open, but cannot apply, validate, undo or overwrite state during that run.
+Saved server reads share a mutex with state writes, including the final rename,
+so they can run during downloads.
 Startup skips recovery when the lock is busy and shows a warning if recovery
 fails. Automated preview, apply, validation and setup-code redemption retry
 recovery before using the plan.

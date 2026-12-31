@@ -280,6 +280,7 @@ pub fn prepare_installed_server(
 // The rename is the only commit point. The caller must sync the directory
 // before discarding the files that a pending record could still refer to.
 pub fn record_installed_server(commit: atomic_file::PreparedWrite) -> Result<(), String> {
+    let _guard = lock_state()?;
     commit.rename()
 }
 

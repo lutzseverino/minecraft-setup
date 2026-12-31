@@ -1,3 +1,4 @@
+pub mod network;
 mod types;
 
 pub use types::*;
@@ -10,17 +11,16 @@ use crate::server;
 use crate::setup;
 use crate::system::problem::Problem;
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn detect_launchers() -> Vec<LauncherDetection> {
     launcher::detect_launchers()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_saved_servers() -> Result<Vec<SavedServerEntry>, Problem> {
     Ok(crate::app_state::list_saved_servers()?)
 }
 
-#[tauri::command]
 pub fn resolve_server_manifest(
     request: ResolveServerManifestRequest,
 ) -> Result<ResolvedServerManifest, Problem> {
@@ -41,14 +41,13 @@ pub fn resolve_server_manifest(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_install_plan(request: InstallPlanRequest) -> Result<InstallPlan, Problem> {
     let _lock = automated_setup_lock(&request)?;
     let (plan, _) = build_plan_context(&request)?;
     Ok(plan)
 }
 
-#[tauri::command]
 pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Problem> {
     let _lock = automated_setup_lock(&request)?;
     let (plan, document) = build_plan_context(&request)?;
@@ -63,7 +62,6 @@ pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Pro
     })
 }
 
-#[tauri::command]
 pub fn validate_installation(request: InstallPlanRequest) -> Result<ValidationResult, Problem> {
     let _lock = automated_setup_lock(&request)?;
     let (plan, document) = build_plan_context(&request)?;
@@ -85,7 +83,7 @@ pub async fn pick_game_folder(app: tauri::AppHandle) -> Result<Option<std::path:
         .transpose()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn select_manual_profile(request: InstallPlanRequest) -> Result<(), Problem> {
     let _lock = setup::lock()?;
     let (plan, document) = build_plan_context(&request)?;
@@ -93,7 +91,6 @@ pub fn select_manual_profile(request: InstallPlanRequest) -> Result<(), Problem>
     Ok(())
 }
 
-#[tauri::command]
 pub fn check_manual_installation(
     request: InstallPlanRequest,
     game_dir: std::path::PathBuf,
@@ -106,7 +103,6 @@ pub fn check_manual_installation(
     )?)
 }
 
-#[tauri::command]
 pub fn redeem_setup_attestation(
     request: RedeemSetupAttestationRequest,
 ) -> Result<SetupAttestationReceipt, Problem> {
@@ -174,7 +170,7 @@ fn build_plan_context(
     Ok((plan, document))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn export_diagnostics() -> Result<DiagnosticBundle, Problem> {
     Ok(minecraft::local_install::export_install_report()?)
 }

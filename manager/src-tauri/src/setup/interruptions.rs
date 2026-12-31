@@ -285,6 +285,15 @@ fn switch_recovers_at_every_step() {
 }
 
 #[test]
+fn async_install_downloads_and_publishes_the_same_setup() {
+    scenario(false, |game, request, _, new, _| {
+        let install = crate::commands::network::start_install(request.clone());
+        tauri::async_runtime::block_on(install).unwrap();
+        new.assert_new(game, &request.server_id);
+    });
+}
+
+#[test]
 fn recovery_waits_for_the_running_window_and_preserves_later_edits() {
     scenario(true, |game, request, old, _, steps| {
         interrupt(steps - 1, true, || start_install(request.clone()));
@@ -292,10 +301,16 @@ fn recovery_waits_for_the_running_window_and_preserves_later_edits() {
         let pending = Snapshot::read(game);
         recover_at_startup().unwrap();
         assert!(lock_and_recover().unwrap_err().contains("another window"));
-        assert!(start_install(request.clone())
-            .unwrap_err()
-            .message
-            .contains("another window"));
+        let other = request.clone();
+        std::thread::spawn(move || {
+            assert_eq!(crate::commands::list_saved_servers().unwrap().len(), 1);
+            assert!(start_install(other)
+                .unwrap_err()
+                .message
+                .contains("another window"));
+        })
+        .join()
+        .unwrap();
         assert_eq!(Snapshot::read(game), pending);
         drop(guard);
 

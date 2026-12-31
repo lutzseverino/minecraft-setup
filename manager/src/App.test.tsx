@@ -217,6 +217,45 @@ it("leads with the code and sends a new one without another setup", async () => 
   expect(redeem).toHaveBeenCalledTimes(2);
 });
 
+it("holds code retries until the app update stops", async () => {
+  vi.spyOn(tauri, "checkForAppUpdate").mockResolvedValue({
+    currentVersion: "0.1.3",
+    version: "0.1.4",
+    date: null,
+    notes: null,
+  });
+  let failUpdate!: () => void;
+  vi.spyOn(tauri, "downloadAndInstallAppUpdate").mockImplementation(
+    () =>
+      new Promise<void>((_, reject) => {
+        failUpdate = () => reject(new Error("Download failed"));
+      }),
+  );
+  const redeem = vi
+    .spyOn(tauri, "redeemSetupAttestation")
+    .mockRejectedValueOnce({ code: "challenge_expired", message: "Expired" });
+  await openSteps("0123-4567-89ab-cdef");
+  fireEvent.click(button("Configurar"));
+  await heading("El servidor todavía no ha aceptado tu código.");
+  fireEvent.click(button("Actualizar y reiniciar"));
+  type("Código de configuración", "aaaa-bbbb-cccc-dddd");
+  const send = button("Enviar código") as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+  fireEvent.click(send);
+  fireEvent.keyDown(screen.getByLabelText("Código de configuración"), {
+    key: "Enter",
+  });
+  expect(redeem).toHaveBeenCalledOnce();
+
+  failUpdate();
+  await screen.findByText("Download failed");
+  fireEvent.click(button("Enviar código"));
+  await heading("El servidor ha aceptado tu código.");
+  expect(redeem).toHaveBeenLastCalledWith(
+    expect.objectContaining({ challenge: "AAAA-BBBB-CCCC-DDDD" }),
+  );
+});
+
 it("leads with what is wrong and keeps the code for later", async () => {
   const redeem = vi.spyOn(tauri, "redeemSetupAttestation");
   vi.spyOn(tauri, "validateInstallation").mockResolvedValueOnce({
