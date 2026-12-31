@@ -88,18 +88,12 @@ public final class Sessions {
     return proof != null && proof.connected().getAsBoolean() ? proof.invitation() : null;
   }
 
-  public void registered(
-      UUID id, SocketAddress address, Consumer<String> kick, Runnable unregister) {
-    if (admission.snapshot().members().containsKey(id)) return;
-    var key = new Key(id, address);
-    String denied = admission.proofRefusal(id, usable(proofs.get(key)));
-    if (denied == null) {
-      registrations.put(key, unregister);
-      return;
-    }
-    proofs.remove(key);
-    if (address != null) kick.accept(denied);
-    finish(id, unregister);
+  // AuthMe is still logging this player in on another thread. Refusing here would let that
+  // login finish after quit, and AuthMe would treat the name's next connection as signed in.
+  public void registered(UUID id, SocketAddress address, Runnable unregister) {
+    if (address == null) finish(id, unregister);
+    else if (!admission.snapshot().members().containsKey(id))
+      registrations.put(new Key(id, address), unregister);
   }
 
   public void quit(UUID id, SocketAddress address) {

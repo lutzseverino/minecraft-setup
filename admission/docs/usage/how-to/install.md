@@ -17,7 +17,7 @@ Use the console to admit the first member, even if the owner is an operator.
    or sign in with AuthMe. A wrong code or timeout disconnects the client.
    Reconnect to retry a pending invitation.
 7. Grant access to manage invitations through your permissions plugin. For
-   LuckPerms, run `lp user Alex permission set maresmemc.invitation.manage true`
+   LuckPerms, run `lp user Alex permission set minecraftadmission.invitation.manage true`
    in the console.
 
 ## Verification

@@ -10,9 +10,9 @@ commands:
     description: Issue and manage invitations and memberships.
     usage: /invite <create|cancel|list|revoke|recover> [player] [new]
 permissions:
-  maresmemc.invitation.issue:
+  minecraftadmission.invitation.issue:
     description: Issue invitations and list or cancel your own.
     default: false
-  maresmemc.invitation.manage:
+  minecraftadmission.invitation.manage:
     description: Manage all invitations and memberships.
     default: false

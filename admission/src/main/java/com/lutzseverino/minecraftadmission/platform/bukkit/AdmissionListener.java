@@ -151,7 +151,6 @@ public final class AdmissionListener implements Listener {
     sessions.registered(
         player.getUniqueId(),
         player.isOnline() ? player.getConnection().getAddress() : null,
-        reason -> kick(player, reason),
         () -> auth.unregister(player));
   }
 

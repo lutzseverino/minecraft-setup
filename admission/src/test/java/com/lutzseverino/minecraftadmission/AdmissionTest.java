@@ -105,8 +105,7 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
   }
 
   void registered(Person player, InetSocketAddress address) {
-    sessions.registered(
-        player.id(), address, events::add, () -> events.add("unregister " + player.name()));
+    sessions.registered(player.id(), address, () -> events.add("unregister " + player.name()));
   }
 
   String login() {
@@ -157,11 +156,13 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
   }
 
   @Test
-  void registrationAfterCancellationIsRemovedEvenIfTheInvitationWasReplaced() {
+  void registrationAfterCancellationIsRefusedOnlyOnceAuthMeHasSignedThePlayerIn() {
     assertNull(configure(socket, create()));
     run(console, "cancel Alex");
     create();
     registered(alex, socket);
+    assertTrue(events.isEmpty());
+    assertEquals("invite.required", login());
     assertEquals(List.of("invite.required", "unregister Alex"), events);
     assertTrue(saved.invitations().containsKey(alex.id()));
   }

@@ -7,8 +7,8 @@ These rules govern membership, invitation management and server records.
 The console can run every command. Players must sign in with AuthMe.
 Both permission nodes default to false, including for operators.
 
-- `maresmemc.invitation.issue` allows creation and access to your own invitations.
-- `maresmemc.invitation.manage` includes those commands for all invitations,
+- `minecraftadmission.invitation.issue` allows creation and access to your own invitations.
+- `minecraftadmission.invitation.manage` includes those commands for all invitations,
   plus the member list, revocation and recovery.
 
 | Command | Permission | Result |
@@ -52,6 +52,10 @@ enter the code and register again. Admission never deletes an existing account.
 Keep AuthMe's `settings.registration.forceKickAfterRegister` at `false`, its
 default. Otherwise AuthMe disconnects new players before they become members,
 and each new account is deleted.
+
+Set AuthMe's `DataSource.caching` to `false`. With the cache on, AuthMe can miss
+an account it has just saved. It then tells a new player they aren't registered
+and doesn't sign them in.
 
 A server stop between registration and login or a cleanup warning can leave
 an account behind. Confirm it was an unfinished registration before running

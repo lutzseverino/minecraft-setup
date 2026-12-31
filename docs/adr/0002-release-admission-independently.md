@@ -30,7 +30,7 @@ missing. If AuthMe stops later, Admission refuses everyone too. Only AuthMe's
 `RegisterEvent` identifies a new account for deletion if admission fails.
 
 The behaviour follows the first deployment's
-[invitations contract](https://github.com/lutzseverino/homelab/blob/3e8d933e9996445bf0bcf6268439b70cd2628704/game/contracts/invitations.json),
+[invitations contract](https://github.com/lutzseverino/homelab/blob/d9bdcc5c8659d64a84583f0de7cbf059421cfdaf/game/contracts/invitations.json),
 which changes there first.
 
 ## Consequences
