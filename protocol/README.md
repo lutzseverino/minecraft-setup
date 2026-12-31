@@ -13,7 +13,7 @@ those requests are reviewed and safely applied.
 
 ## Protocol V1
 
-See [1.3.0 changes and immutable consumer links](CHANGELOG.md) and the
+See [1.4.0 changes and immutable consumer links](CHANGELOG.md) and the
 [approved profile conformance collection](fixtures/approved-profiles/README.md).
 
 Version 1 is defined by these normative artifacts:
