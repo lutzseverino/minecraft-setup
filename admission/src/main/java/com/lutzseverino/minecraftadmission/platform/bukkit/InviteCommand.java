@@ -16,8 +16,8 @@ public record InviteCommand(Commands commands, AuthMeAdapter auth, Messages mess
       return new Commands.Access(
           new Person(player.getUniqueId(), player.getName()),
           auth.authenticated(player),
-          player.hasPermission("maresmemc.invitation.issue"),
-          player.hasPermission("maresmemc.invitation.manage"));
+          player.hasPermission("minecraftadmission.invitation.issue"),
+          player.hasPermission("minecraftadmission.invitation.manage"));
     return null;
   }
 

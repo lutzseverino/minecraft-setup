@@ -270,8 +270,8 @@ async function people(world) {
       );
       await sign(owner, 2);
       await welcomed(world, owner, "Owner");
-      await grant("Owner", "maresmemc.invitation.issue");
-      await grant("Owner", "maresmemc.invitation.manage");
+      await grant("Owner", "minecraftadmission.invitation.issue");
+      await grant("Owner", "minecraftadmission.invitation.manage");
 
       async function issue(command, key, values) {
         const seen = owner.chat.length;
@@ -310,7 +310,7 @@ async function people(world) {
           await enter(world, friend, friendCode, "ca_ES");
           await sign(friend, 2);
           await welcomed(world, friend, "Friend", "ca_ES");
-          await grant("Friend", "maresmemc.invitation.issue");
+          await grant("Friend", "minecraftadmission.invitation.issue");
           await issue("invite create Other", "invite.code-issued", {
             player: "Other",
           });

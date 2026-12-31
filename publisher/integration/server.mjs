@@ -114,7 +114,9 @@ difficulty=peaceful
   );
   writeFileSync(
     join(dir, "plugins/AuthMe/config.yml"),
-    `settings:
+    `DataSource:
+    caching: false
+settings:
     sessions:
         enabled: false
     perPlayerLocale: false
