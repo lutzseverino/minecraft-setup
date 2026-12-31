@@ -115,8 +115,10 @@ export default function App() {
               isAppUpdating={updater.isUpdating}
               isInstalled={wizard.isInstalled}
               isInstalling={wizard.isInstalling}
+              isUpToDate={wizard.isUpToDate}
               onInstall={wizard.runInstall}
               plan={wizard.plan}
+              sendsCode={wizard.setupCode.trim() !== ""}
             />
           ) : null}
           {wizard.step === "done" && wizard.plan && wizard.validationResult ? (

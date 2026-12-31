@@ -11,7 +11,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import App from "@/App";
 import * as tauri from "@/lib/tauri";
-import type { SavedServerEntry } from "@/lib/types";
+import type {
+  LauncherDetection,
+  LauncherKind,
+  SavedServerEntry,
+} from "@/lib/types";
 
 const fresh = await tauri.resolveServerManifest({
   address: "play.example.com",
@@ -158,6 +162,7 @@ it("checks itself and ends with the next step", async () => {
   screen.getByText(
     "Abre SKlauncher, elige el perfil «Example Server» y pulsa Jugar. En Multijugador, Example Server ya está en la lista.",
   );
+  screen.getByText("Ahora, a jugar");
   screen.getByText(/^Si Minecraft o el launcher estaban abiertos/);
   screen.getByText("Carpeta de mods");
 });
@@ -193,6 +198,7 @@ it("leads with the code and sends a new one without another setup", async () => 
   fireEvent.click(button("Configurar"));
   await heading("El servidor todavía no ha aceptado tu código.");
   screen.getByText(/^Este código ha caducado/);
+  expect(screen.queryByText("Ahora, a jugar")).toBeNull();
 
   type("Código de configuración", "aaaa-bbbb-cccc-dddd");
   fireEvent.click(button("Enviar código"));
@@ -202,6 +208,7 @@ it("leads with the code and sends a new one without another setup", async () => 
   );
   expect(install).toHaveBeenCalledOnce();
   expect(screen.queryByLabelText("Código de configuración")).toBeNull();
+  screen.getByText("Ahora, a jugar");
 
   // The accepted code is spent, so another run must not send it.
   fireEvent.click(button("Pasos"));
@@ -300,4 +307,126 @@ it("tells a heavier profile apart and shows its memory in GB", async () => {
   base.getByText("Memoria recomendada: 4 GB");
   visual.getByText(/ordenadores potentes/);
   visual.getByText("Memoria recomendada: 8 GB");
+});
+
+function launchersFound(...found: LauncherKind[]): LauncherDetection[] {
+  const base = { confidence: 1, detail: "" };
+  const launchers = (["official", "sklauncher"] as const).map(
+    (kind): LauncherDetection => ({
+      ...base,
+      kind,
+      setupSupported: kind === "official" || found.includes(kind),
+      status: found.includes(kind) ? "detected" : "not_found",
+    }),
+  );
+  return [
+    ...launchers,
+    { ...base, kind: "manual", setupSupported: true, status: "manual" },
+  ];
+}
+
+const launcherChoice = (name: RegExp) => screen.getByRole("radio", { name });
+const isSelected = (name: RegExp) =>
+  launcherChoice(name).getAttribute("aria-checked") === "true";
+const canContinue = () => !(button("Continuar") as HTMLButtonElement).disabled;
+
+it("lets the player choose when both launchers are found", async () => {
+  const detect = vi
+    .spyOn(tauri, "detectLaunchers")
+    .mockResolvedValue(launchersFound("official"));
+  const plan = vi.spyOn(tauri, "getInstallPlan");
+  render(<App />);
+  type(/^Dirección/, "play.example.com");
+  fireEvent.click(button("Continuar"));
+  await heading("Elige tu launcher.");
+  await waitFor(() => expect(isSelected(/^Minecraft Launcher/)).toBe(true));
+  expect(canContinue()).toBe(true);
+
+  // The app selected the only one it found. That was not the player's choice.
+  detect.mockResolvedValue(launchersFound("official", "sklauncher"));
+  fireEvent.click(button("Buscar otra vez"));
+  await waitFor(() => expect(canContinue()).toBe(false));
+  expect(isSelected(/^Minecraft Launcher/)).toBe(false);
+  expect(isSelected(/^SKlauncher/)).toBe(false);
+
+  fireEvent.click(launcherChoice(/^SKlauncher/));
+  expect(canContinue()).toBe(true);
+  fireEvent.click(button("Buscar otra vez"));
+  await waitFor(() => expect(detect).toHaveBeenCalledTimes(3));
+  expect(isSelected(/^SKlauncher/)).toBe(true);
+  fireEvent.click(button("Continuar"));
+  fireEvent.click(button("Ver pasos"));
+  await heading("Revisa los pasos.");
+  expect(plan).toHaveBeenCalledWith(
+    expect.objectContaining({ launcher: "sklauncher" }),
+  );
+});
+
+it("keeps the saved launcher when both are found", async () => {
+  const detect = vi
+    .spyOn(tauri, "detectLaunchers")
+    .mockResolvedValue(launchersFound("official", "sklauncher"));
+  await openSteps();
+  fireEvent.click(button("Launcher"));
+  await waitFor(() => expect(detect).toHaveBeenCalled());
+  await waitFor(() => expect(canContinue()).toBe(true));
+  expect(isSelected(/^SKlauncher/)).toBe(true);
+});
+
+async function openUpToDate(code = "") {
+  const demo = await tauri.getInstallPlan({
+    launcher: "sklauncher",
+    manifestFingerprint: "",
+    profile: "balanced",
+    serverId: installed.id,
+  });
+  vi.spyOn(tauri, "getInstallPlan").mockImplementation((request) =>
+    Promise.resolve({ ...demo, ...request, updateStatus: "up_to_date" }),
+  );
+  returning();
+  render(<App />);
+  await screen.findByDisplayValue(installed.address);
+  if (code) type(/^Código/, code);
+  fireEvent.click(button("Continuar"));
+  await heading("Tu configuración está al día.");
+}
+
+it("only offers to check a setup that is up to date", async () => {
+  await openUpToDate();
+  screen.getByText("La app solo comprueba que todo esté en su sitio.");
+  screen.getByText("Al día");
+  screen.getByText("Instalar Fabric");
+  expect(screen.queryByRole("button", { name: "Configurar" })).toBeNull();
+  fireEvent.click(button("Continuar"));
+  await heading("Todo está listo.");
+});
+
+it("does not call another launcher up to date", async () => {
+  vi.spyOn(tauri, "detectLaunchers").mockResolvedValue(
+    launchersFound("official", "sklauncher"),
+  );
+  await openUpToDate();
+  fireEvent.click(button("Launcher"));
+  await waitFor(() => expect(canContinue()).toBe(true));
+  fireEvent.click(launcherChoice(/^Minecraft Launcher/));
+  fireEvent.click(button("Continuar"));
+  fireEvent.click(button("Ver pasos"));
+  await heading("Revisa los pasos.");
+  expect(screen.queryByText("Al día")).toBeNull();
+  button("Configurar");
+});
+
+it("says that a typed code is sent afterwards", async () => {
+  await openUpToDate("0123-4567-89AB-CDEF");
+  screen.getByText(
+    "La app solo comprueba que todo esté en su sitio. Después envía tu código al servidor.",
+  );
+  cleanup();
+  vi.restoreAllMocks();
+  await openSteps("0123-4567-89AB-CDEF");
+  screen.getByText(/^Esto prepara .* Después envía tu código al servidor\.$/);
+  cleanup();
+  vi.restoreAllMocks();
+  await openSteps();
+  expect(screen.queryByText(/envía tu código/)).toBeNull();
 });

@@ -164,7 +164,7 @@ export function DoneScreen({
             </AppCardContent>
           </AppCard>
         ) : null}
-        {isReady ? (
+        {isReady && !codeFailed ? (
           <AppCard>
             <AppCardHeader>
               <AppCardTitle className="flex items-center gap-2 text-sm">

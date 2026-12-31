@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 type LauncherScreenProps = Readonly<{
   detections: LauncherDetection[];
   error: string | null;
-  launcher: LauncherKind;
+  launcher: LauncherKind | null;
   onContinue: () => void;
   onRefresh: () => void;
   onSelect: (launcher: LauncherKind) => void;
@@ -123,7 +123,7 @@ export function LauncherScreen({
                 }
               }}
               type="single"
-              value={launcher}
+              value={launcher ?? ""}
             >
               {detections.map((detection) => {
                 const option = launcherOptions[detection.kind];

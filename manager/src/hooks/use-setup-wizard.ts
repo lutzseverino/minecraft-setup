@@ -39,6 +39,36 @@ function mostRecentlyUsed(servers: SavedServerEntry[]) {
   );
 }
 
+// A server that was never set up is saved with a default, not with a choice.
+function savedLauncher(server: SavedServerEntry) {
+  return server.installedManifestVersion !== null ||
+    server.selectedLauncher === "manual"
+    ? server.selectedLauncher
+    : null;
+}
+
+// SKlauncher shares the folder of the official launcher, so finding both says
+// nothing about which one the player uses. Only a single find selects itself.
+function selectedLauncher(
+  detections: LauncherDetection[],
+  chosen: LauncherKind | null,
+) {
+  const status = (kind: LauncherKind) =>
+    detections.find((item) => item.kind === kind)?.status;
+  if (chosen && status(chosen) !== "not_found") {
+    return chosen;
+  }
+
+  const launchers = detections.filter((item) => item.kind !== "manual");
+  const found = launchers.filter((item) => item.status === "detected");
+  if (found.length === 1) {
+    return found[0].kind;
+  }
+  return launchers.every((item) => item.status === "not_found")
+    ? "manual"
+    : null;
+}
+
 export function useSetupWizard() {
   const { t } = useTranslation();
   const [step, setStep] = useState<WizardStepId>("server");
@@ -51,7 +81,10 @@ export function useSetupWizard() {
   const [isResolvingServer, setIsResolvingServer] = useState(false);
   const [detections, setDetections] =
     useState<LauncherDetection[]>(fallbackDetections);
-  const [launcher, setLauncher] = useState<LauncherKind>("official");
+  const [chosenLauncher, setChosenLauncher] = useState<LauncherKind | null>(
+    null,
+  );
+  const launcher = selectedLauncher(detections, chosenLauncher);
   const [launcherError, setLauncherError] = useState<string | null>(null);
   const [profile, setProfile] = useState<PerformanceProfileId>("");
   const [plan, setPlan] = useState<InstallPlan | null>(null);
@@ -74,14 +107,24 @@ export function useSetupWizard() {
   );
 
   const installRequest = useMemo(
-    () => ({
-      serverId: resolvedServer?.server.id ?? "",
-      manifestFingerprint: selected?.manifestFingerprint ?? "",
-      launcher,
-      profile,
-    }),
+    (): InstallPlanRequest | null =>
+      resolvedServer && selected && launcher
+        ? {
+            serverId: resolvedServer.server.id,
+            manifestFingerprint: selected.manifestFingerprint,
+            launcher,
+            profile,
+          }
+        : null,
     [launcher, profile, resolvedServer, selected],
   );
+
+  // An up-to-date plan only checks if the launcher and profile are the same.
+  const saved = savedServers.find((item) => item.id === plan?.serverId);
+  const isUpToDate =
+    plan?.updateStatus === "up_to_date" &&
+    plan.launcher === saved?.selectedLauncher &&
+    plan.profile === saved.selectedProfile;
 
   const refreshSavedServers = useCallback(async () => {
     try {
@@ -99,27 +142,7 @@ export function useSetupWizard() {
   const refreshDetections = useCallback(async () => {
     setLauncherError(null);
     try {
-      const nextDetections = await detectLaunchers();
-      setDetections(nextDetections);
-      setLauncher((current) => {
-        const keepsCurrent = nextDetections.some(
-          (item) =>
-            item.kind === current &&
-            item.setupSupported &&
-            item.status !== "not_found",
-        );
-        if (keepsCurrent) {
-          return current;
-        }
-
-        const detected = nextDetections.find(
-          (item) => item.setupSupported && item.status === "detected",
-        );
-        const selectable = nextDetections.find(
-          (item) => item.setupSupported && item.status !== "not_found",
-        );
-        return detected?.kind ?? selectable?.kind ?? current;
-      });
+      setDetections(await detectLaunchers());
     } catch (error) {
       setLauncherError(problemText(error, t));
       setDetections(fallbackDetections);
@@ -152,7 +175,11 @@ export function useSetupWizard() {
   }
 
   function launcherProblem(error: unknown) {
-    return problemText(error, t, t(launcherOptions[launcher].labelKey));
+    return problemText(
+      error,
+      t,
+      launcher ? t(launcherOptions[launcher].labelKey) : undefined,
+    );
   }
 
   function changeAddress(address: string) {
@@ -181,7 +208,7 @@ export function useSetupWizard() {
       const { documents, server } = nextResolvedServer;
       setResolvedServer(nextResolvedServer);
       setServerAddress(server.address);
-      setLauncher(server.selectedLauncher);
+      setChosenLauncher(savedLauncher(server));
       setProfile(server.selectedProfile);
       await refreshSavedServers();
 
@@ -216,7 +243,7 @@ export function useSetupWizard() {
   }
 
   async function buildPlan() {
-    if (!selected || !profile) {
+    if (!installRequest) {
       setPlanError(t("profile.missingSelection"));
       return;
     }
@@ -239,7 +266,7 @@ export function useSetupWizard() {
 
   // One press sets up, checks the result and sends the code, if there is one.
   async function runInstall() {
-    if (!plan || isInstalling) {
+    if (!plan || !installRequest || isInstalling) {
       return;
     }
 
@@ -249,10 +276,11 @@ export function useSetupWizard() {
       const progress = await startInstall(installRequest);
       setPlan(progress.plan);
       setIsInstalled(true);
-      const result = await checkSetup();
+      await refreshSavedServers();
+      const result = await checkSetup(installRequest);
       setValidationResult(result);
       if (result.overall === "pass" && setupCode.trim()) {
-        setCodeResult(await checkIn());
+        setCodeResult(await checkIn(installRequest));
       }
       setStep("done");
     } catch (error) {
@@ -262,9 +290,11 @@ export function useSetupWizard() {
     }
   }
 
-  async function checkSetup(): Promise<ValidationResult> {
+  async function checkSetup(
+    request: InstallPlanRequest,
+  ): Promise<ValidationResult> {
     try {
-      return await validateInstallation(installRequest);
+      return await validateInstallation(request);
     } catch (error) {
       return {
         overall: "fail",
@@ -280,10 +310,13 @@ export function useSetupWizard() {
     }
   }
 
-  async function checkIn(gameDir?: string): Promise<SetupCodeResult> {
+  async function checkIn(
+    request: InstallPlanRequest,
+    gameDir?: string,
+  ): Promise<SetupCodeResult> {
     try {
       await redeemSetupAttestation({
-        ...installRequest,
+        ...request,
         challenge: setupCode,
         gameDir,
       });
@@ -301,24 +334,29 @@ export function useSetupWizard() {
   }
 
   async function sendCode() {
-    if (isValidating || !setupCode.trim()) {
+    if (!installRequest || isValidating || !setupCode.trim()) {
       return;
     }
 
     setIsValidating(true);
-    setCodeResult(await checkIn());
+    setCodeResult(await checkIn(installRequest));
     setIsValidating(false);
   }
 
   async function runManualCheck(gameDir: string) {
-    if (isValidating || !gameDir.trim() || launcher !== "manual") return;
+    if (
+      isValidating ||
+      !gameDir.trim() ||
+      installRequest?.launcher !== "manual"
+    )
+      return;
     setIsValidating(true);
     clearWork();
     try {
       const result = await checkManualInstallation(installRequest, gameDir);
       const receipt =
         result.mismatched.length === 0 && setupCode.trim()
-          ? await checkIn(gameDir)
+          ? await checkIn(installRequest, gameDir)
           : undefined;
       setManualResult({ ...result, receipt });
     } catch (error) {
@@ -360,6 +398,7 @@ export function useSetupWizard() {
     isInstalled,
     isInstalling,
     isResolvingServer,
+    isUpToDate,
     isValidating,
     launcher,
     launcherError,
@@ -381,7 +420,7 @@ export function useSetupWizard() {
     sendCode,
     serverAddress,
     setupCode,
-    setLauncher,
+    setLauncher: setChosenLauncher,
     setProfile,
     setStep,
     step,

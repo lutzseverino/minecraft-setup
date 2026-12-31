@@ -19,9 +19,11 @@ loader, resources, launcher profile, and multiplayer entry. It never accepts
 scripts or shell commands from a server.
 
 1. Enter the server's Minecraft address, and the setup code if Minecraft showed one.
-2. Choose a launcher or **Manual setup**, then an approved profile.
-3. Review the steps and press **Set up**, or browse to a game folder or type its
-   path for a read-only manual check.
+2. Choose a launcher or **Manual setup**, then an approved profile. The app
+   selects a launcher for you only if it finds just one.
+3. Review the steps and press **Set up**, or **Continue** if the setup is already
+   up to date. For a read-only manual check, browse to a game folder or type its
+   path.
 4. Setup checks itself, sends the code if there is one and says what to do next.
    If the server does not accept the code, enter a new one on the same screen.
 5. Reopen the app later to update or send a new code. The last server is filled

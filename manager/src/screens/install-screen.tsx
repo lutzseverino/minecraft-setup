@@ -23,8 +23,10 @@ type InstallScreenProps = Readonly<{
   isAppUpdating: boolean;
   isInstalled: boolean;
   isInstalling: boolean;
+  isUpToDate: boolean;
   onInstall: () => void;
   plan: InstallPlan | null;
+  sendsCode: boolean;
 }>;
 
 export function InstallScreen({
@@ -32,12 +34,22 @@ export function InstallScreen({
   isAppUpdating,
   isInstalled,
   isInstalling,
+  isUpToDate,
   onInstall,
   plan,
+  sendsCode,
 }: InstallScreenProps) {
   const { t } = useTranslation();
   const unsupportedActions =
     plan?.actions.filter((action) => action.status === "not_implemented") ?? [];
+  const lead = t(isUpToDate ? "install.upToDateLead" : "install.lead");
+
+  function buttonText() {
+    if (isUpToDate) {
+      return t(isInstalling ? "install.checking" : "common.continue");
+    }
+    return t(isInstalling ? "install.running" : "install.run");
+  }
 
   return (
     <ScreenShell
@@ -52,11 +64,11 @@ export function InstallScreen({
           onClick={onInstall}
         >
           <PlayIcon data-icon="inline-start" />
-          {isInstalling ? t("install.running") : t("install.run")}
+          {buttonText()}
         </AppButton>
       }
       eyebrow={t("install.eyebrow")}
-      lead={t("install.lead")}
+      lead={sendsCode ? `${lead} ${t("install.sendsCode")}` : lead}
       notice={
         error ? (
           <StatusRow
@@ -66,7 +78,7 @@ export function InstallScreen({
           />
         ) : null
       }
-      title={t("install.title")}
+      title={t(isUpToDate ? "install.upToDateTitle" : "install.title")}
     >
       <div className="grid gap-4">
         {plan ? (
@@ -76,7 +88,7 @@ export function InstallScreen({
               profile: plan.profileLabel,
             })}
             label={plan.serverName}
-            meta={t(statusKey(plan.updateStatus))}
+            meta={t(statusKey(plan.updateStatus, isUpToDate))}
             tone="info"
           />
         ) : null}
@@ -111,16 +123,15 @@ export function InstallScreen({
   );
 }
 
-function statusKey(status: ServerUpdateStatus) {
-  if (status === "up_to_date") {
-    return "server.status.upToDate";
+function statusKey(status: ServerUpdateStatus, isUpToDate: boolean) {
+  if (status === "new_setup") {
+    return "server.status.newSetup";
   }
 
-  if (status === "update_available") {
-    return "server.status.updateAvailable";
-  }
-
-  return "server.status.newSetup";
+  // The same setup still changes files for another launcher or profile.
+  return isUpToDate
+    ? "server.status.upToDate"
+    : "server.status.updateAvailable";
 }
 
 function actionTone(action: SetupActionPreview, hasRun: boolean) {
