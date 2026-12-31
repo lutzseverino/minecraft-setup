@@ -37,15 +37,4 @@ if (mismatches.length > 0) {
   throw new Error(`Expected version ${expectedVersion}, but ${details}.`);
 }
 
-const releaseTag =
-  process.env.GITHUB_REF_TYPE === "tag"
-    ? process.env.GITHUB_REF_NAME
-    : undefined;
-
-if (releaseTag && releaseTag !== `manager-v${expectedVersion}`) {
-  throw new Error(
-    `Release tag ${releaseTag} does not match application version manager-v${expectedVersion}.`,
-  );
-}
-
 console.log(`Application version ${expectedVersion} is consistent.`);

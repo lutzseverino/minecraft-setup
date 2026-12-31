@@ -1,7 +1,11 @@
 # Versioning
 
-The protocol follows Semantic Versioning because producers and consumers
-depend on its compatibility mechanically.
+Protocol, manager, publisher and admission use independent `MAJOR.MINOR.PATCH`
+versions. Breaking changes raise the major number, features the minor number
+and fixes the patch number. Before 1.0, breaking changes raise the minor
+number. Versions have no suffix. GitHub lists `0.x` releases as ordinary releases.
+
+## Protocol compatibility
 
 `schemaVersion` is the incompatible wire-contract major. A consumer that does
 not support a schema version must reject it. Version 1 rejects unknown fields,
@@ -20,7 +24,3 @@ and fixture expectations are immutable.
 opaque revision token, compared only for equality, and must change for every
 desired-state update. It is not the protocol version and does not use protocol
 compatibility rules.
-
-Desktop applications and server plugins version their products independently.
-Their versioning policy does not change the protocol contract.
-

@@ -117,8 +117,7 @@ The build settings in [`pom.xml`](pom.xml) target Java 17 and Paper 1.20.1 or ne
 ```
 
 The packaged plugin is written to `target/MinecraftSetupPublisher-<version>.jar`.
-Tagged releases follow Romantic Versioning; see
-[publish a plugin release](docs/development/how-to/publish-a-release.md).
+See [publish a plugin release](docs/development/how-to/publish-a-release.md).
 
 ## Documentation
 

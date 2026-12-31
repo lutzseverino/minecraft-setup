@@ -1,7 +1,5 @@
 # Protocol changes
 
-## Unreleased
-
 - A server MAY accept an [invitation code](spec/v1/attestation.md#invitation-codes)
   as the attestation `challenge`, so a new player can report setup before
   joining. The request schema now also allows 20 symbols. The rules for issued

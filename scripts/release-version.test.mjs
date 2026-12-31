@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { checkReleaseVersion, parseReleaseTag } from "./release-version.mjs";
@@ -27,28 +29,44 @@ for (const component of components) {
     }
   });
 
-  test(`${component} validates its own version source and rejects mismatches`, async () => {
-    const source = await readFile(
-      new URL(
-        `../${component}/${maven ? "pom.xml" : "package.json"}`,
-        import.meta.url,
-      ),
-      "utf8",
+  test(`${component} writes only the section matching its own manifest`, async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "release-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const directory = join(root, component);
+    await mkdir(directory);
+    const notes = join(root, "notes.md");
+    const tag = `${component}-v0.2.0`;
+    const changelog = join(directory, "CHANGELOG.md");
+    await writeFile(
+      join(directory, maven ? "pom.xml" : "package.json"),
+      maven
+        ? "<project><version>0.2.0</version></project>"
+        : '{"version":"0.2.0"}',
     );
-    const version = maven
-      ? source.match(/<version>([^<]+)<\/version>/)[1]
-      : JSON.parse(source).version;
-    assert.deepEqual(
-      await checkReleaseVersion(component, `${component}-v${version}`),
-      {
-        number: version,
-        prerelease: version.startsWith("0."),
-      },
+    const body =
+      "    indented code\n\n- A change\n\n### Details\n\n  Keep **formatting**.";
+    await writeFile(
+      changelog,
+      `# Changes\n\n## 0.2.0\n\n${body}\n\n## 0.1.0\n\nOlder.\n`,
     );
+    await checkReleaseVersion(component, tag, notes, root);
+    assert.equal(await readFile(notes, "utf8"), body);
     await assert.rejects(
-      checkReleaseVersion(component, `${component}-v999.999.999`),
+      checkReleaseVersion(component, `${component}-v0.1.0`, notes, root),
       /does not match/,
     );
+    for (const invalid of [
+      "## 0.2.01\nOther",
+      "## 0.2.0 - 2026-01-01\nDated",
+      "## 0.2.0\n \n## 0.1.0\nOlder",
+      "## 0.2.0\nFirst\n## 0.2.0\nSecond",
+    ]) {
+      await writeFile(changelog, invalid);
+      await assert.rejects(
+        checkReleaseVersion(component, tag, notes, root),
+        /CHANGELOG.md/,
+      );
+    }
   });
 }
 

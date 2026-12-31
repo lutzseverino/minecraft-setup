@@ -5,18 +5,10 @@ installer targets, runtime lifecycle, and trust guarantees.
 
 ## Release Contract
 
-Server setup instructions can cite the repository, release tag, application
-version, installer filename, GitHub SHA-256 digest and update channel. Take the
-actual values and digests for each release from
-[native acceptance](https://github.com/lutzseverino/homelab/issues/351).
-This adds no new metadata format.
-
-As of 2026-12-30, the only manager releases are `v0.1.3` (version `0.1.3`) and
-`v0.1.4` (version `0.1.4`). Both are prereleases in
-[lutzseverino/minecraft-setup-manager](https://github.com/lutzseverino/minecraft-setup-manager/releases).
-Future releases use
-`manager-v<version>` in
-[lutzseverino/minecraft-setup](https://github.com/lutzseverino/minecraft-setup/releases).
+Manager releases use `manager-v<version>` in
+[Minecraft Setup](https://github.com/lutzseverino/minecraft-setup/releases).
+The examples below use the historical
+[`v0.1.4` release](https://github.com/lutzseverino/minecraft-setup-manager/releases/tag/v0.1.4).
 
 Installer names follow `Minecraft.Setup.Manager_<version>_<suffix>`.
 
@@ -46,22 +38,9 @@ for all five installer-aware keys above. Generic fallback keys are optional.
 `v0.1.3` has no embedded updater key, `.sig` files or `latest.json`. It cannot
 update itself. `v0.1.4` is the first updater-enabled release and reads
 [the old channel](https://raw.githubusercontent.com/lutzseverino/minecraft-setup-manager/update-channel/latest.json).
-There is [no bridge](../../../../docs/development/component-releases.md#artifact-and-update-boundaries).
-`v0.1.4` cannot discover a release published only on the new channel. Install
-it manually unless the owner separately publishes it to the old channel.
-
-- **Source prepared.** The current release configuration points to
-  [the new channel](https://raw.githubusercontent.com/lutzseverino/minecraft-setup/update-channel/latest.json).
-  This repository has no manager release yet and the channel returns HTTP 404.
-- **Published integrity verified.** The old channel serves the exact `v0.1.4`
-  `latest.json` asset with version `0.1.4` and the same five signatures. All five
-  verify against the public key in
-  [tauri.release.conf.json](../../../src-tauri/tauri.release.conf.json).
-  Changing one byte fails verification.
-- **Private key.** Who holds it and whether it can be recovered remain unproven.
-- **Native updating.** A real release-to-release update remains unproven.
-  Start with an updater-enabled release that reads the channel under test.
-  Passing Linux CI proves neither a real update nor Windows or macOS operation.
+Install the first version from
+[the new channel](https://raw.githubusercontent.com/lutzseverino/minecraft-setup/update-channel/latest.json)
+manually. Earlier versions cannot discover updates on this channel.
 
 ## Configuration Boundaries
 

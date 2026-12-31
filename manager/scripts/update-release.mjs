@@ -1,13 +1,9 @@
 import { PublicKey } from "@threema/wasm-minisign-verify";
-import { parseReleaseTag } from "../../scripts/release-version.mjs";
+import {
+  parseReleaseTag,
+  versionPattern,
+} from "../../scripts/release-version.mjs";
 
-const requiredUpdaterTargets = [
-  "darwin-aarch64-app",
-  "darwin-x86_64-app",
-  "linux-x86_64-appimage",
-  "linux-x86_64-deb",
-  "windows-x86_64-nsis",
-];
 const updateArtifactNamePatterns = {
   "darwin-aarch64-app": /_aarch64\.app\.tar\.gz$/,
   "darwin-x86_64-app": /_x64\.app\.tar\.gz$/,
@@ -15,6 +11,8 @@ const updateArtifactNamePatterns = {
   "linux-x86_64-deb": /_amd64\.deb$/,
   "windows-x86_64-nsis": /_x64-setup\.exe$/,
 };
+
+const requiredUpdaterTargets = Object.keys(updateArtifactNamePatterns);
 
 export const updaterPublicKeyPlaceholder = "__TAURI_UPDATER_PUBLIC_KEY__";
 export const updateChannelUrl =
@@ -34,10 +32,10 @@ function requireString(value, description) {
 
 function parseAppVersion(value, description) {
   const version = requireString(value, description);
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  const match = versionPattern.exec(version);
   if (!match) {
     throw new Error(
-      `${description} must use the numeric PROJECT.MAJOR.MINOR form.`,
+      `${description} must use the numeric MAJOR.MINOR.PATCH form.`,
     );
   }
 
@@ -138,6 +136,28 @@ export function validateUpdaterConfig(
   }
 }
 
+// Only finalization writes latest.json. A retried bundle replaces just its own files.
+export function buildUpdateManifest(release, notes) {
+  const version = parseReleaseTag("manager", release.tagName);
+  const platforms = {};
+  for (const [target, pattern] of Object.entries(updateArtifactNamePatterns)) {
+    const matches = release.assets.filter((asset) => pattern.test(asset.name));
+    if (matches.length !== 1) {
+      throw new Error(`Expected one updater artifact for ${target}.`);
+    }
+    const [artifact] = matches;
+    const signature = release.assets.find(
+      (asset) => asset.name === `${artifact.name}.sig`,
+    );
+    platforms[target] = {
+      // GitHub replaces the draft's untagged browser URL on publication.
+      url: artifact.apiUrl,
+      signature: signature?.content.trim(),
+    };
+  }
+  return { version, notes, platforms };
+}
+
 export function validateUpdateRelease(manifest, release, expectedTag) {
   if (!isObject(manifest) || !isObject(manifest.platforms)) {
     throw new Error("The updater manifest must contain a platforms object.");
@@ -154,9 +174,6 @@ export function validateUpdateRelease(manifest, release, expectedTag) {
     throw new Error(
       "The updater manifest must be validated against its release.",
     );
-  }
-  if (expectedVersion.startsWith("0.") && release.isPrerelease !== true) {
-    throw new Error("Project-zero releases must remain GitHub prereleases.");
   }
   if (!Array.isArray(release.assets)) {
     throw new Error("GitHub release metadata must include its assets.");

@@ -74,6 +74,6 @@ not evidence of live factory delivery.
 
 - [Conformance guides](how-to/README.md): run the protocol suite.
 - [Document templates](templates/README.md): starting points for maintained documentation.
-- [Component releases](component-releases.md): independent tags, artifacts, and publication gates.
+- [Component releases](component-releases.md): independent tags, artifacts and verification.
 - [Import history](import-history.md): preserved ancestry and historical reference handling.
 - [Agent sandbox verification](verify-agent-sandbox.sh): build the combined image and run canonical checks as its agent user.

@@ -6,12 +6,10 @@ Accepted
 
 ## Context
 
-Minecraft Setup Manager publishes every `v0.*` build as a GitHub prerelease so
-the release page communicates its development status honestly. GitHub defines
-its [latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
-as the most recent non-draft, non-prerelease release. The common Tauri endpoint
-`releases/latest/download/latest.json` therefore cannot discover the current
-development line.
+GitHub's latest release belongs to the whole repository. Four components
+release independently, so `releases/latest/download/latest.json` cannot
+reliably identify the newest manager update. Only the manager is marked
+**Latest** for player downloads.
 
 Application updates also introduce a long-lived trust root. Tauri updater
 signatures authenticate an artifact to an embedded public key, while macOS
@@ -21,7 +19,7 @@ misstate what users are protected from.
 
 ## Decision
 
-Keep `v0.*` GitHub releases marked as prereleases. Publish Tauri's static update
+Publish Tauri's static update
 manifest separately at the machine-owned `update-channel/latest.json` branch
 path and read it over HTTPS from `raw.githubusercontent.com`.
 
@@ -57,7 +55,6 @@ The installer-specific manifest shape follows the Tauri Action
 
 ## Consequences
 
-- Development releases remain clearly identified as prereleases on GitHub.
 - A mutable channel manifest can be withheld or replayed by a compromised host,
   can misrepresent version metadata, and can select any previously signed
   artifact. It cannot modify an artifact or produce newly signed bytes without
@@ -77,14 +74,9 @@ The installer-specific manifest shape follows the Tauri Action
 - Published `v0.1.3` cannot update itself because it predates the updater plugin,
   embedded key, and signed assets. The first updater-enabled release is a manual
   bootstrap; real in-app forward-update testing starts with its successor.
-- Repository-level immutable releases should be enabled before the first
-  updater-enabled publication so GitHub also prevents asset and tag mutation.
 
 ## Alternatives Considered
 
-- Mark `v0.*` builds as full releases and use GitHub's latest endpoint. This was
-  rejected because it would weaken honest release communication to accommodate
-  a hosting shortcut.
 - Replace an asset on one long-lived GitHub release. This was rejected because
   it creates a misleading release entry, conflicts with immutable-release
   hardening, and lacks a safe compare-and-swap promotion path.

@@ -26,9 +26,8 @@ The desktop app needs an installed Minecraft Launcher. Put the plugin JAR in
 Paper's `plugins` directory and restart the server. Before installing admission,
 [back up the whitelist](admission/docs/usage/how-to/install.md).
 
-The current desktop and plugin versions are development prereleases. Native
-installers are not yet notarized or signed by a recognized publisher; updater
-signatures remain a separate verification mechanism.
+Native installers are not yet notarized or signed by a recognized publisher.
+The manager verifies application updates with a separate signing key.
 
 ## Features
 

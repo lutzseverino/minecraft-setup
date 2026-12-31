@@ -30,7 +30,9 @@ See the [MIT license](LICENSE).
 
 ## Releases
 
-After [release approval](../docs/development/component-releases.md), tag the
-verified commit with `admission-v<version>` matching `pom.xml`. The release
-workflow verifies and publishes the JAR and SHA-256 checksum. Versions
-starting with `0.` are prereleases.
+`admission-v<version>` matches the project version in `pom.xml`. The release
+contains exactly `MinecraftAdmission-<version>.jar` and its `.sha256` file.
+Download both files to the same directory and run
+`sha256sum --check MinecraftAdmission-<version>.jar.sha256` with the released
+version. Test [owner admission](docs/usage/how-to/install.md) on a clean
+Paper test server.

@@ -8,16 +8,33 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: manager-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   validate:
+    environment: release
     defaults:
       run:
         working-directory: manager
     name: Validate release
     runs-on: ubuntu-22.04
     steps:
+      - name: Check updater signing key
+        working-directory: .
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Set TAURI_SIGNING_PRIVATE_KEY in the release environment before building the manager."
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Linux desktop dependencies
         run: |
@@ -30,6 +47,9 @@ jobs:
           cache: npm
           cache-dependency-path: manager/package-lock.json
           node-version: 24
+
+      - name: Validate component release tag
+        run: node ../scripts/release-version.mjs manager "$GITHUB_REF_NAME"
 
       - name: Install pinned npm
         run: npm install --global npm@11.6.2
@@ -50,9 +70,6 @@ jobs:
       - name: Check frontend and tooling
         run: npm run check
 
-      - name: Validate component release tag
-        run: node ../scripts/release-version.mjs manager "$GITHUB_REF_NAME"
-
       - name: Check updater release configuration
         run: npm run check:updater-config:release
 
@@ -65,12 +82,34 @@ jobs:
       - name: Lint Rust backend
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
 
+  draft:
+    name: Prepare one draft for all bundles
+    needs: validate
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release-github.mjs manager "$GITHUB_REF_NAME"
+
   publish:
     defaults:
       run:
         working-directory: manager
     name: Bundle ${{ matrix.name }}
-    needs: validate
+    needs: draft
+    if: needs.draft.outputs.id != ''
     environment: release
     permissions:
       contents: write
@@ -99,6 +138,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Linux desktop dependencies
         if: runner.os == 'Linux'
@@ -129,7 +170,16 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build and publish native bundle
+      - name: Confirm the bundle still targets the same draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRAFT_ID: ${{ needs.draft.outputs.id }}
+        run: |
+          id=$(gh release view "$GITHUB_REF_NAME" --json isDraft,databaseId --jq 'select(.isDraft) | .databaseId')
+          test "$id" = "$DRAFT_ID"
+
+      - name: Build and upload native bundle
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           APPLE_SIGNING_IDENTITY: ${{ startsWith(matrix.os, 'macos-') && '-' || '' }}
@@ -140,34 +190,28 @@ jobs:
         with:
           projectPath: manager
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
-          generateReleaseNotes: true
-          prerelease: ${{ startsWith(github.ref_name, 'manager-v0.') }}
-          releaseBody: |
-            Native installers and application update artifacts for Minecraft Setup Manager.
-
-            > [!WARNING]
-            > Updater signatures let an installed copy verify future application updates. They do not replace Apple notarization, Apple Developer ID, or Windows publisher signing. These installers are not notarized or signed by a recognized publisher, so expect an operating-system security prompt.
-          releaseDraft: true
-          releaseName: Minecraft Setup Manager ${{ github.ref_name }}
+          releaseId: ${{ needs.draft.outputs.id }}
           retryAttempts: 2
-          tagName: ${{ github.ref_name }}
-          updaterJsonPreferNsis: true
-          uploadUpdaterJson: true
+          uploadUpdaterJson: false
           uploadUpdaterSignatures: true
 
   finalize:
-    environment: release
     defaults:
       run:
         working-directory: manager
     name: Publish release
-    needs: publish
+    needs: [draft, publish]
+    if: >-
+      !cancelled() && needs.draft.result == 'success' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'skipped')
     permissions:
       contents: write
     runs-on: ubuntu-22.04
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -182,29 +226,26 @@ jobs:
       - name: Install release validation dependencies
         run: npm ci
 
-      - name: Download and validate updater metadata
+      - name: Verify the signed bundles and updater manifest
+        id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p "$RUNNER_TEMP/update-release"
-          gh release download "$GITHUB_REF_NAME" --clobber --pattern latest.json --dir "$RUNNER_TEMP/update-release" --repo "$GITHUB_REPOSITORY"
-          gh release download "$GITHUB_REF_NAME" --clobber --pattern "*.sig" --dir "$RUNNER_TEMP/update-release" --repo "$GITHUB_REPOSITORY"
-          gh release download "$GITHUB_REF_NAME" --clobber --pattern "*.app.tar.gz" --dir "$RUNNER_TEMP/update-release" --repo "$GITHUB_REPOSITORY"
-          gh release download "$GITHUB_REF_NAME" --clobber --pattern "*.AppImage" --dir "$RUNNER_TEMP/update-release" --repo "$GITHUB_REPOSITORY"
-          gh release download "$GITHUB_REF_NAME" --clobber --pattern "*.deb" --dir "$RUNNER_TEMP/update-release" --repo "$GITHUB_REPOSITORY"
-          gh release download "$GITHUB_REF_NAME" --clobber --pattern "*-setup.exe" --dir "$RUNNER_TEMP/update-release" --repo "$GITHUB_REPOSITORY"
-          gh release view "$GITHUB_REF_NAME" --json assets,isDraft,isPrerelease,tagName --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/update-release/release.json"
-          node scripts/check-update-release.mjs "$RUNNER_TEMP/update-release/latest.json" "$RUNNER_TEMP/update-release/release.json" "$GITHUB_REF_NAME" "$RUNNER_TEMP/update-release" src-tauri/tauri.release.conf.json
+          dir="$RUNNER_TEMP/update-release"
+          gh release download "$GITHUB_REF_NAME" --dir "$dir" \
+            --pattern 'latest.json' --pattern '*.sig' --pattern '*.app.tar.gz' \
+            --pattern '*.AppImage' --pattern '*.deb' --pattern '*-setup.exe'
+          gh release view "$GITHUB_REF_NAME" --json assets,body,isDraft,tagName > "$dir/release.json"
+          node scripts/check-update-release.mjs "$dir/latest.json" "$dir/release.json" "$GITHUB_REF_NAME" "$dir" src-tauri/tauri.release.conf.json
+          jq -r '"draft=\(.isDraft)"' "$dir/release.json" >> "$GITHUB_OUTPUT"
 
       - name: Publish completed release
+        if: steps.release.outputs.draft == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft --repo "$GITHUB_REPOSITORY")" = "true" ]; then
-            gh release edit "$GITHUB_REF_NAME" --draft=false --verify-tag --repo "$GITHUB_REPOSITORY"
-          else
-            echo "Release $GITHUB_REF_NAME is already public; continuing channel promotion."
-          fi
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/update-release/latest.json" --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest=true --verify-tag
 
       - name: Promote application update channel
         env:

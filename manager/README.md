@@ -7,10 +7,9 @@ an isolated local setup or check an existing game folder. Open it again later to
 updates.
 
 > [!IMPORTANT]
-> The current `0.x` line is a development release. Installers are not yet
-> notarized or signed by a recognized publisher. Application updates are
-> verified with a separate updater key, but that does not remove operating-system
-> trust warnings. Only load setup files from servers you trust.
+> Installers are not yet notarized or signed by a recognized publisher.
+> The manager verifies updates with a separate key. You may still see
+> operating-system trust warnings. Only load setup files from servers you trust.
 
 ## How It Works
 
@@ -42,8 +41,10 @@ press **Play** to let the launcher download the game, libraries and assets.
 
 ## Download
 
-Development installers for Apple Silicon and Intel macOS, Windows, and Linux are
-available on the [GitHub Releases page](https://github.com/lutzseverino/minecraft-setup-manager/releases).
+Find installers for Apple Silicon and Intel macOS, Windows, and Linux in
+[GitHub Releases](https://github.com/lutzseverino/minecraft-setup/releases).
+[Earlier installers](https://github.com/lutzseverino/minecraft-setup-manager/releases)
+remain available.
 See [supported launchers and manual checks](docs/usage/reference/supported-capabilities.md).
 
 [Verify the download](docs/usage/reference/application-updates.md#release-contract)

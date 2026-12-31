@@ -1,7 +1,8 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
+  buildUpdateManifest,
   validateUpdateRelease,
   validateUpdaterPublicKey,
 } from "./update-release.mjs";
@@ -26,8 +27,7 @@ if (
   );
 }
 
-const [manifest, release, releaseConfig] = await Promise.all([
-  readJson(manifestPath),
+const [release, releaseConfig] = await Promise.all([
   readJson(releasePath),
   readJson(releaseConfigPath),
 ]);
@@ -41,6 +41,9 @@ await Promise.all(
       );
     }),
 );
+const manifest = release.isDraft
+  ? buildUpdateManifest(release, release.body)
+  : await readJson(manifestPath);
 const requiredArtifacts = validateUpdateRelease(manifest, release, expectedTag);
 const publicKey = validateUpdaterPublicKey(
   releaseConfig.plugins?.updater?.pubkey,
@@ -56,6 +59,9 @@ for (const artifact of requiredArtifacts) {
       `${artifact.target} failed updater signature verification: ${error}`,
     );
   }
+}
+if (release.isDraft) {
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
 }
 console.log(`Updater release contract is complete for ${expectedTag}.`);
 

@@ -12,7 +12,7 @@
       "docs/**/*.md",
       "package.json",
       "scripts/check.mjs",
-      "scripts/release-version*.mjs",
+      "scripts/release-*.mjs",
       "scripts/verify-agent-sandbox.test.mjs",
       "!manager",
       "!publisher",

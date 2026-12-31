@@ -14,7 +14,7 @@
     "check:manager": "node scripts/check.mjs manager",
     "check:publisher": "node scripts/check.mjs publisher",
     "check:admission": "node scripts/check.mjs admission",
-    "test": "node --test scripts/release-version.test.mjs scripts/verify-agent-sandbox.test.mjs",
+    "test": "node --test scripts/release-*.test.mjs scripts/verify-agent-sandbox.test.mjs",
     "lint": "node protocol/node_modules/@biomejs/biome/bin/biome check ."
   }
 }
