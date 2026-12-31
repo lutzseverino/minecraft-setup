@@ -5,7 +5,6 @@ use reqwest::Url;
 use serde_json::Value;
 
 use crate::commands::InstallPlan;
-use crate::http_client;
 use crate::manifest::schema::ManifestLoaderKind;
 use crate::minecraft::version;
 use crate::system::{atomic_file, paths};
@@ -27,9 +26,15 @@ pub struct LoaderInstallResult {
     pub action: LoaderInstallAction,
 }
 
-pub fn ensure_loader(plan: &InstallPlan) -> Result<LoaderInstallResult, String> {
+pub fn ensure_loader(
+    plan: &InstallPlan,
+    get: impl FnOnce(&str, u64, &str) -> Result<Vec<u8>, String>,
+) -> Result<LoaderInstallResult, String> {
     let minecraft_dir = paths::default_minecraft_dir()?;
-    ensure_loader_in(plan, &minecraft_dir, fetch_fabric_profile)
+    ensure_loader_in(plan, &minecraft_dir, |plan| {
+        let url = fabric_profile_url(plan)?;
+        get(url.as_str(), MAX_PROFILE_BYTES, "Fabric launcher profile")
+    })
 }
 
 fn ensure_loader_in<F>(
@@ -76,11 +81,6 @@ where
         profile_path,
         action: LoaderInstallAction::Installed,
     })
-}
-
-fn fetch_fabric_profile(plan: &InstallPlan) -> Result<Vec<u8>, String> {
-    let url = fabric_profile_url(plan)?;
-    http_client::get_bytes(url.as_str(), MAX_PROFILE_BYTES, "Fabric launcher profile")
 }
 
 fn fabric_profile_url(plan: &InstallPlan) -> Result<Url, String> {

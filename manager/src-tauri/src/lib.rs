@@ -12,13 +12,25 @@ mod system;
 #[cfg(feature = "validation-tools")]
 pub mod validation_tools;
 
+fn updater(config: &tauri::Config) -> Option<tauri_plugin_updater::Builder> {
+    let plugins = &config.plugins.0;
+    plugins
+        .get("updater")
+        .is_some_and(serde_json::Value::is_object)
+        .then(tauri_plugin_updater::Builder::new)
+}
+
 pub fn run() {
     use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+    if let Some(updater) = updater(context.config()) {
+        builder = builder.plugin(updater.build());
+    }
+    builder
         .setup(|app| {
             if let Err(message) = setup::recover_at_startup() {
                 app.dialog()
@@ -41,6 +53,23 @@ pub fn run() {
             commands::start_install,
             commands::validate_installation,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Minecraft Setup Manager");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_release_configuration_loads_the_updater() {
+        let mut config: tauri::Config =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert!(updater(&config).is_none());
+
+        let release: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.release.conf.json")).unwrap();
+        config.plugins = serde_json::from_value(release["plugins"].clone()).unwrap();
+        assert!(updater(&config).is_some());
+    }
 }

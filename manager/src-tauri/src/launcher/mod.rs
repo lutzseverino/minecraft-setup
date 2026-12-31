@@ -65,19 +65,11 @@ pub fn detect_launchers() -> Vec<LauncherDetection> {
         .collect()
 }
 
-pub fn validate_profile_prerequisites(plan: &InstallPlan) -> Result<(), String> {
-    match plan.launcher {
-        LauncherKind::Official => official_minecraft::validate_profile_prerequisites(plan),
-        LauncherKind::Sklauncher => sklauncher::validate_profile_prerequisites(plan),
-        LauncherKind::Manual => Ok(()),
-    }
-}
-
-pub fn validate_base_prerequisites(plan: &InstallPlan) -> Result<(), String> {
-    match plan.launcher {
-        LauncherKind::Official => official_minecraft::validate_base_prerequisites(plan),
-        LauncherKind::Sklauncher => sklauncher::validate_base_prerequisites(plan),
-        LauncherKind::Manual => Ok(()),
+pub fn validate_prerequisites(launcher: LauncherKind) -> Result<(), String> {
+    match launcher {
+        LauncherKind::Official => official_minecraft::validate_prerequisites(),
+        LauncherKind::Sklauncher => sklauncher::validate_prerequisites(),
+        LauncherKind::Manual => Err("Manual setup does not write launcher profiles.".into()),
     }
 }
 

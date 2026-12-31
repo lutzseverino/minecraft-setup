@@ -80,12 +80,8 @@ impl OfficialMinecraftLauncherAdapter {
     }
 }
 
-pub fn validate_profile_prerequisites(plan: &InstallPlan) -> Result<(), String> {
-    minecraft_profiles::validate_profile_prerequisites(plan, LAUNCHER_NAME)
-}
-
-pub fn validate_base_prerequisites(plan: &InstallPlan) -> Result<(), String> {
-    minecraft_profiles::validate_base_prerequisites(plan, LAUNCHER_NAME)
+pub fn validate_prerequisites() -> Result<(), String> {
+    minecraft_profiles::validate_launcher_profiles_file(LAUNCHER_NAME)
 }
 
 #[cfg(test)]
@@ -286,7 +282,7 @@ pub(crate) mod tests {
             .ensure_profile(&install_plan(), &home.join("game-dir"))
             .expect_err("expected missing fabric error");
 
-        assert!(error.contains("Fabric 0.16.14 for Minecraft 1.21.6 is not installed"));
+        assert!(error.contains("Fabric 0.16.14 for Minecraft 1.21.6 is missing its version file"));
         let after = std::fs::read_to_string(&profiles_path).expect("read after");
         assert_eq!(before, after);
         assert!(std::fs::read_dir(&minecraft_dir)

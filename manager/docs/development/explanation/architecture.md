@@ -95,8 +95,8 @@ planner supplies the previous managed file and its current hash still matches.
 ### Current Implementation State
 
 The app currently resolves and stores server manifests, consumes manifest-defined
-setup profiles, builds setup plans from saved manifests, creates the isolated
-game folder, installs pinned Fabric launcher metadata, syncs hash-pinned direct
+setup profiles, builds setup plans from saved manifests, prepares Minecraft and
+Fabric version files, creates the isolated game folder, syncs hash-pinned direct
 resources and pinned Modrinth files, writes a setup receipt, creates or updates
 the optional `servers.dat` entry and an official Minecraft Launcher or stable
 SKlauncher 3.2 profile, validates those local files and launcher settings, and
@@ -123,11 +123,20 @@ Startup skips recovery when the lock is busy and shows a warning if recovery
 fails. Automated preview, apply, validation and setup-code redemption retry
 recovery before using the plan.
 
+Before staging, setup checks for the launcher's `launcher_profiles.json`.
+It reuses an existing `versions/<id>/<id>.json`. If missing, setup looks up
+the exact ID in [Mojang's version list](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json),
+downloads the listed JSON and verifies its SHA-1 before writing it atomically.
+An unknown ID or failed download stops setup before Fabric or other files
+change. Download errors identify the Mojang version list or the specific
+version file and ask the player to check their connection and retry.
+The launcher downloads the game, libraries and assets on **Play**.
+
 Setup resolves each selected resource once. It checks ownership, stages verified
 downloads, the receipt and the merged server list in `instances/<hash>.setup`
 beside the server instance, then checks ownership again. The launcher and
-installed-state files are prepared beside their respective targets. The
-additive Fabric version file stays available for reuse.
+installed-state files are prepared beside their respective targets. Minecraft
+and Fabric version files remain available for reuse after an interruption.
 
 Before the first swap, `state.json` records the server's pending file changes,
 hashes and launcher entry. Setup moves each old file into staging

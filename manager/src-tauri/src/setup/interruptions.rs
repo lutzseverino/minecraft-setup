@@ -39,7 +39,7 @@ pub(crate) fn step() -> Result<(), String> {
     Ok(())
 }
 
-fn interrupt<T>(
+pub(super) fn interrupt<T>(
     at: usize,
     crash: bool,
     run: impl FnOnce() -> Result<T, String> + std::panic::UnwindSafe,

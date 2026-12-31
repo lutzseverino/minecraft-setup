@@ -28,6 +28,11 @@ scripts or shell commands from a server.
 Each automated setup uses a separate managed game directory. The app remembers the
 exact manifest the player approved and will not silently apply a newer one.
 
+Open the Minecraft Launcher or SKlauncher 3.2 once, then close it before setup.
+You can skip running the server's Minecraft version first. If its version file
+is missing, the manager downloads it from Mojang. Select the new profile and
+press **Play** to let the launcher download the game, libraries and assets.
+
 ## Download
 
 Development installers for Apple Silicon and Intel macOS, Windows, and Linux are

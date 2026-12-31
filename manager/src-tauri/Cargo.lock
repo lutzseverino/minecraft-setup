@@ -1950,6 +1950,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "reqwest 0.12.28",
+ "ring",
  "serde",
  "serde_jcs",
  "serde_json",

@@ -66,11 +66,12 @@ it manually unless the owner separately publishes it to the old channel.
 ## Configuration Boundaries
 
 - `src-tauri/tauri.conf.json` is the ordinary development and CI configuration.
-  It does not create updater artifacts and therefore does not require a signing
-  secret.
+  Builds such as `npm run tauri:dev` start without the native updater plugin.
+  They create no updater artifacts and require no signing secret.
 - `src-tauri/tauri.release.conf.json` is merged only into tagged release builds.
-  It enables updater artifacts, embeds the public key and channel URL, and uses
-  passive Windows installation.
+  Its `plugins.updater` configuration enables the native plugin at startup.
+  The release build creates updater artifacts, embeds the public key and
+  channel URL, and uses passive Windows installation.
 - `src-tauri/capabilities/default.json` permits update check,
   download-and-install, and application restart only.
 - `src/lib/tauri.ts` is the sole frontend owner of Tauri guest APIs and retains

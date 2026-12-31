@@ -52,7 +52,7 @@ pub fn start_install(request: InstallPlanRequest) -> Result<InstallProgress, Str
     let _lock = automated_setup_lock(&request)?;
     let (plan, document) = build_plan_context(&request)?;
     planner::ensure_plan_is_supported(&plan)?;
-    let log = setup::install(&plan, &document)?;
+    let log = setup::install(&plan, &document, crate::http_client::get_bytes)?;
 
     Ok(InstallProgress {
         phase: InstallPhase::Complete,

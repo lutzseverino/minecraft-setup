@@ -199,17 +199,14 @@ pub fn validate_profile(
     })
 }
 
-pub fn validate_profile_prerequisites(
-    plan: &InstallPlan,
-    launcher_name: &str,
-) -> Result<(), String> {
+fn validate_profile_prerequisites(plan: &InstallPlan, launcher_name: &str) -> Result<(), String> {
     validate_launcher_profiles_file(launcher_name)?;
 
     let version_id = version::installed_version_id(plan);
     let version_path = paths::minecraft_version_file(&version_id)?;
     if !version_path.is_file() {
         return Err(format!(
-            "{} is not installed yet. Open {launcher_name}, install or run that version once, then try again.",
+            "{} is missing its version file. Run setup again to restore it.",
             version::version_label(plan)
         ));
     }
@@ -217,19 +214,7 @@ pub fn validate_profile_prerequisites(
     Ok(())
 }
 
-pub fn validate_base_prerequisites(plan: &InstallPlan, launcher_name: &str) -> Result<(), String> {
-    validate_launcher_profiles_file(launcher_name)?;
-    let base_path = paths::minecraft_version_file(&plan.minecraft_version)?;
-    if !base_path.is_file() {
-        return Err(format!(
-            "Minecraft {} is not installed yet. Open {launcher_name} and run it once, then try again.",
-            plan.minecraft_version
-        ));
-    }
-    Ok(())
-}
-
-fn validate_launcher_profiles_file(launcher_name: &str) -> Result<(), String> {
+pub fn validate_launcher_profiles_file(launcher_name: &str) -> Result<(), String> {
     let launcher_profiles_path = paths::minecraft_launcher_profiles_file()?;
     if !launcher_profiles_path.is_file() {
         return Err(format!(

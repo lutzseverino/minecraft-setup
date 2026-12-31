@@ -1,6 +1,8 @@
 pub mod files;
 #[cfg(test)]
 mod interruptions;
+#[cfg(test)]
+mod versions;
 
 use crate::app_state::{self, InstalledResourceSnapshot};
 use crate::commands::InstallPlan;
@@ -109,13 +111,20 @@ fn undo_pending() -> Result<(), String> {
     Ok(())
 }
 
-pub fn install(plan: &InstallPlan, document: &CheckedManifest) -> Result<Vec<String>, String> {
+pub fn install(
+    plan: &InstallPlan,
+    document: &CheckedManifest,
+    get_version: impl Fn(&str, u64, &str) -> Result<Vec<u8>, String>,
+) -> Result<Vec<String>, String> {
+    launcher::validate_prerequisites(plan.launcher)?;
+    crate::minecraft::version::ensure_base(&plan.minecraft_version, &get_version)?;
+    let loader_install = fabric_installer::ensure_loader(plan, get_version)?;
     let game = local_install::game_directory_path(&plan.server_id, &plan.game_directory_name)?;
     let dir = files::setup_dir(&game)?;
     // A previous commit may still be waiting for its directory sync.
     app_state::sync_state_directory()?;
     let mut staging = Staging::begin(dir.clone())?;
-    let mut result = run(plan, document, game, &mut staging);
+    let mut result = run(plan, document, game, &mut staging, loader_install);
     match &mut result {
         Err(_) => recover()?,
         Ok(log) => {
@@ -137,11 +146,9 @@ fn run(
     document: &CheckedManifest,
     game: PathBuf,
     staging: &mut Staging,
+    loader_install: LoaderInstallResult,
 ) -> Result<Vec<String>, String> {
     let manifest = &document.manifest;
-    launcher::validate_base_prerequisites(plan)?;
-    let loader_install = fabric_installer::ensure_loader(plan)?;
-    launcher::validate_profile_prerequisites(plan)?;
     let resources = managed_resources::resolve_resources(plan, manifest)?;
     step()?;
     let local_install =

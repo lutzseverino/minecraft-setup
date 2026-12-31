@@ -28,7 +28,7 @@ impl SklauncherAdapter {
         plan: &InstallPlan,
         game_dir: &Path,
     ) -> Result<PreparedProfile, String> {
-        validate_profile_prerequisites(plan)?;
+        validate_prerequisites()?;
         let profile_id = profile_id(plan);
         minecraft_profiles::prepare_profile(plan, game_dir, &profile_id, LAUNCHER_NAME)
     }
@@ -53,16 +53,10 @@ impl SklauncherAdapter {
     }
 }
 
-pub fn validate_profile_prerequisites(plan: &InstallPlan) -> Result<(), String> {
+pub fn validate_prerequisites() -> Result<(), String> {
     validate_sklauncher_workspace()?;
-    validate_sklauncher_profile_format()?;
-    minecraft_profiles::validate_profile_prerequisites(plan, LAUNCHER_NAME)
-}
-
-pub fn validate_base_prerequisites(plan: &InstallPlan) -> Result<(), String> {
-    validate_sklauncher_workspace()?;
-    validate_sklauncher_profile_format()?;
-    minecraft_profiles::validate_base_prerequisites(plan, LAUNCHER_NAME)
+    minecraft_profiles::validate_launcher_profiles_file(LAUNCHER_NAME)?;
+    validate_sklauncher_profile_format()
 }
 
 fn detection_at(minecraft_dir: &Path) -> LauncherDetection {
