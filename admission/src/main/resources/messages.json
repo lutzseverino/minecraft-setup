@@ -55,7 +55,7 @@
     "invite.code-prompt": {
       "surface": "dialog",
       "tone": "info",
-      "en": "Enter your invitation code within two minutes. Then sign in to join."
+      "en": "Enter the code you got from the person who invited you. Don't show it on stream.\n\nHaven't used Setup Manager yet? Start there: it asks for this same code."
     },
     "invite.code-label": {
       "surface": "dialog",
@@ -85,7 +85,7 @@
     "invite.code-issued": {
       "surface": "chat",
       "tone": "info",
-      "en": "Click to copy the invitation code for {player}."
+      "en": "Click here to copy {player}'s code. Send it to them privately, outside the game, and tell them to start with Setup Manager. You can't get it again."
     },
     "invite.code-console": {
       "surface": "chat",

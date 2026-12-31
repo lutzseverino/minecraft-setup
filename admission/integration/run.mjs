@@ -93,7 +93,7 @@ async function runGroup(name) {
       { ...options, plugin: group.setup ? options["setup-plugin"] : undefined },
       signal,
     );
-    if (group.setup) await configure(dir, undefined, port);
+    const publisher = group.setup && (await configure(dir, undefined, port));
     copyFileSync(options.plugin, join(dir, "plugins/MinecraftAdmission.jar"));
     const data = join(dir, "plugins/MinecraftAdmission");
     mkdirSync(data, { recursive: true });
@@ -109,6 +109,7 @@ async function runGroup(name) {
     const world = {
       dir,
       data,
+      publisher,
       catalog: JSON.parse(readFileSync(catalogPath, "utf8")),
       secrets: new Set(),
       get server() {

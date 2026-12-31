@@ -29,6 +29,9 @@ import type {
   WizardStepId,
 } from "@/lib/types";
 
+const isInvitationCode = (code: string) =>
+  code.replace(/[\s-]/g, "").length === 20;
+
 type Report = Readonly<{ failed: boolean; detail: string }>;
 
 function mostRecentlyUsed(servers: SavedServerEntry[]) {
@@ -97,11 +100,11 @@ export function useSetupWizard() {
   const [validationResult, setValidationResult] =
     useState<ValidationResult | null>(null);
   const [codeResult, setCodeResult] = useState<SetupCodeResult | null>(null);
+  // Someone new to a server may finish without having sent their code.
+  const [awaitsCode, setAwaitsCode] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
 
-  const [manualResult, setManualResult] = useState<
-    (ManualCheck & { receipt?: SetupCodeResult }) | null
-  >(null);
+  const [manualResult, setManualResult] = useState<ManualCheck | null>(null);
   const selected = resolvedServer?.documents.find((doc) =>
     doc.manifest.profiles.some((item) => item.id === profile),
   );
@@ -174,11 +177,12 @@ export function useSetupWizard() {
     setReport(null);
   }
 
-  function launcherProblem(error: unknown) {
+  function launcherProblem(error: unknown, context?: string) {
     return problemText(
       error,
       t,
       launcher ? t(launcherOptions[launcher].labelKey) : undefined,
+      context,
     );
   }
 
@@ -210,6 +214,7 @@ export function useSetupWizard() {
       setServerAddress(server.address);
       setChosenLauncher(savedLauncher(server));
       setProfile(server.selectedProfile);
+      setAwaitsCode(server.installedManifestVersion === null);
       await refreshSavedServers();
 
       const document = documents.find((doc) =>
@@ -314,32 +319,41 @@ export function useSetupWizard() {
     request: InstallPlanRequest,
     gameDir?: string,
   ): Promise<SetupCodeResult> {
+    const isInvitation = isInvitationCode(setupCode);
     try {
       await redeemSetupAttestation({
         ...request,
         challenge: setupCode,
         gameDir,
       });
-      // A code works once, so running setup again must not send it again.
+      // The server has what it needs, so running setup again must not send it.
       setSetupCode("");
+      setAwaitsCode(false);
       return {
         accepted: true,
         message: t("code.accepted", {
           server: selected?.manifest.displayName,
         }),
+        next: isInvitation ? t("code.typeAgain") : undefined,
       };
     } catch (error) {
-      return { accepted: false, message: launcherProblem(error) };
+      return {
+        accepted: false,
+        message: launcherProblem(
+          error,
+          isInvitation ? "invitation" : undefined,
+        ),
+      };
     }
   }
 
-  async function sendCode() {
+  async function sendCode(gameDir?: string) {
     if (!installRequest || isValidating || !setupCode.trim()) {
       return;
     }
 
     setIsValidating(true);
-    setCodeResult(await checkIn(installRequest));
+    setCodeResult(await checkIn(installRequest, gameDir));
     setIsValidating(false);
   }
 
@@ -354,11 +368,10 @@ export function useSetupWizard() {
     clearWork();
     try {
       const result = await checkManualInstallation(installRequest, gameDir);
-      const receipt =
-        result.mismatched.length === 0 && setupCode.trim()
-          ? await checkIn(installRequest, gameDir)
-          : undefined;
-      setManualResult({ ...result, receipt });
+      if (result.mismatched.length === 0 && setupCode.trim()) {
+        setCodeResult(await checkIn(installRequest, gameDir));
+      }
+      setManualResult(result);
     } catch (error) {
       setPlanError(launcherProblem(error));
     } finally {
@@ -403,6 +416,7 @@ export function useSetupWizard() {
     launcher,
     launcherError,
     manualResult,
+    offersCode: awaitsCode && !codeResult,
     runManualCheck,
     manifest: selected?.manifest,
     clearWork,

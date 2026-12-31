@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type SetupCodeInputProps = Readonly<{
-  label: string;
   onChange: (code: string) => void;
   onEnter: () => void;
   readOnly: boolean;
@@ -12,7 +11,6 @@ type SetupCodeInputProps = Readonly<{
 }>;
 
 export function SetupCodeInput({
-  label,
   onChange,
   onEnter,
   readOnly,
@@ -22,22 +20,26 @@ export function SetupCodeInput({
 
   return (
     <>
-      <Label htmlFor="setup-code">{label}</Label>
+      <Label htmlFor="setup-code">{t("code.label")}</Label>
       <Input
+        aria-describedby="setup-code-help"
         autoComplete="off"
         id="setup-code"
-        maxLength={19}
+        // An invitation code has 23 characters. Leave room for pasted spaces.
+        maxLength={32}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             onEnter();
           }
         }}
-        placeholder={t("server.codePlaceholder")}
         readOnly={readOnly}
         spellCheck={false}
         value={value}
       />
+      <p className="text-sm text-muted-foreground" id="setup-code-help">
+        {t("code.help")}
+      </p>
     </>
   );
 }

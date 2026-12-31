@@ -12,10 +12,12 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.lutzseverino.minecraftsetup.application.AttestationError;
 import com.lutzseverino.minecraftsetup.application.AttestationRequest;
 import com.lutzseverino.minecraftsetup.application.AttestationService;
 import com.lutzseverino.minecraftsetup.application.ChallengeIssuer;
 import com.lutzseverino.minecraftsetup.application.ComplianceRepository;
+import com.lutzseverino.minecraftsetup.application.InvitationLookup;
 import com.lutzseverino.minecraftsetup.application.LoginGateService;
 import com.lutzseverino.minecraftsetup.application.ManifestPublicationService;
 import com.lutzseverino.minecraftsetup.application.ManifestUnavailableException;
@@ -283,6 +285,69 @@ class ApprovedProfilesTest {
     }
     for (JsonNode test : fixture("interleavings").get("cases")) {
       exercise(test, redemptions.get("challenge"), null);
+    }
+  }
+
+  @Test
+  void redeemInvitationCodesOverHttp() throws Exception {
+    var fixture = fixture("invitations");
+    Map<String, JsonNode> cases = new HashMap<>();
+    for (JsonNode test : fixture.get("cases")) {
+      cases.put(test.get("id").asText(), test);
+      redeemInvitation(test, fixture.get("invitation"), cases.get(test.path("after").asText()));
+    }
+  }
+
+  private void redeemInvitation(JsonNode test, JsonNode invitation, JsonNode previous)
+      throws Exception {
+    String id = test.get("id").asText();
+    UUID player = UUID.fromString(invitation.get("invited").asText());
+    var registry = new CachedManifestSnapshotProvider();
+    registry.activate(generations.get(test.path("issue").asText("g3")));
+    var records = new Records();
+    records.fail = test.path("storageUnavailable").asBoolean();
+    boolean expired =
+        test.path("elapsedSeconds").asLong() >= invitation.get("expiresInSeconds").asLong();
+    // Admission answers these cases. Its own tests cover how it decides.
+    InvitationLookup invitations =
+        code -> {
+          var error =
+              switch (test.path("state").asText()) {
+                case "unavailable" -> AttestationError.ATTESTATION_UNAVAILABLE;
+                case "cancelled", "consumed" -> AttestationError.CHALLENGE_INVALID;
+                default ->
+                    !code.equals(new ChallengeCode(invitation.get("code").asText()))
+                        ? AttestationError.CHALLENGE_INVALID
+                        : expired ? AttestationError.CHALLENGE_EXPIRED : null;
+              };
+          if (error != null) throw new InvitationLookup.RejectedException(error);
+          return player;
+        };
+    var service =
+        new AttestationService(
+            new InMemoryChallengeRepository(CLOCK, 10), records, registry, CLOCK, invitations);
+    try (var server =
+        new LoopbackSetupHttpServer("127.0.0.1", 0, false, registry, service, CLOCK)) {
+      server.start();
+      if (previous != null)
+        assertEquals(
+            200,
+            client
+                .send(post(endpoint(server), previous), HttpResponse.BodyHandlers.discarding())
+                .statusCode());
+      if (test.has("publishBeforeCommit"))
+        registry.activate(generations.get(test.get("publishBeforeCommit").asText()));
+      var result = client.send(post(endpoint(server), test), HttpResponse.BodyHandlers.ofString());
+      assertEquals(test.get("status").asInt(), result.statusCode(), id);
+      if (result.statusCode() != 200) {
+        assertEquals(test.get("code"), JSON.readTree(result.body()).get("code"), id);
+        assertTrue(records.saved.isEmpty(), id);
+        return;
+      }
+      var request = test.get("request");
+      var record = records.find(player).orElseThrow();
+      assertEquals(request.get("manifestFingerprint").asText(), record.fingerprint().value(), id);
+      assertEquals(request.get("profileId").asText(), record.profileId().value(), id);
     }
   }
 

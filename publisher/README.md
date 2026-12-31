@@ -42,6 +42,9 @@ need setup. They can redeem the code while disconnected and log in again.
 Codes bind the authenticated player to the approvals at issue. An unchanged
 profile and fingerprint stay compliant when another profile changes.
 
+With [Minecraft Admission](../admission/README.md) installed, a new player can
+also redeem their invitation code before the first join and skip this step.
+
 Use online mode or follow the [AuthMe 6 instructions](docs/usage/how-to/configure-login-gate.md)
 for offline enforcement. The gate checks `minecraftsetup.bypass` on each attempt.
 

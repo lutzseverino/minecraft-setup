@@ -83,29 +83,32 @@ fn attestation_url_for_manifest(manifest_url: &str) -> Result<Url, String> {
     Ok(url)
 }
 
+/// Accepts a 16-symbol setup code or a 20-symbol invitation code. The game reads
+/// O, I and L in an invitation code as 0, 1 and 1, so do the same here.
 fn normalize_challenge(input: &str) -> Result<String, String> {
-    let normalized = input
+    let mut normalized = input
         .chars()
-        .filter(|character| *character != '-')
+        .filter(|ch| *ch != '-' && !ch.is_whitespace())
         .map(|ch| ch.to_ascii_uppercase())
         .collect::<String>();
-    let valid = normalized.len() == 16
+    let mut group = 4;
+    if normalized.len() == 20 {
+        normalized = normalized.replace('O', "0").replace(['I', 'L'], "1");
+        group = 5;
+    }
+    let valid = matches!(normalized.len(), 16 | 20)
         && normalized.chars().all(|character| {
             matches!(character, '0'..='9' | 'A'..='H' | 'J' | 'K' | 'M' | 'N' | 'P'..='T' | 'V'..='Z')
         });
     if !valid {
         return Err(problem::coded(
             problem::CHALLENGE_INVALID,
-            "Enter the 16-character setup code shown by Minecraft.",
+            "Enter your invitation code or the setup code shown by Minecraft.",
         ));
     }
-    Ok(format!(
-        "{}-{}-{}-{}",
-        &normalized[..4],
-        &normalized[4..8],
-        &normalized[8..12],
-        &normalized[12..]
-    ))
+    let symbols = normalized.chars().collect::<Vec<_>>();
+    let groups = symbols.chunks(group).map(String::from_iter);
+    Ok(groups.collect::<Vec<_>>().join("-"))
 }
 
 #[cfg(test)]
@@ -126,26 +129,32 @@ mod tests {
 
     #[test]
     fn wire_format_matches_the_approved_profile_requests() {
-        let cases: Value = serde_json::from_slice(&fixture("redemptions.json")).unwrap();
         let docs = generation("g3.json");
-        for case in cases["cases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|case| case["status"] == 200)
-        {
-            let expected = &case["request"];
-            let doc = docs
+        for (file, issued) in [
+            ("redemptions.json", "challenge"),
+            ("invitations.json", "invitation"),
+        ] {
+            let cases: Value = serde_json::from_slice(&fixture(file)).unwrap();
+            let code = &cases[issued]["code"];
+            for case in cases["cases"]
+                .as_array()
+                .unwrap()
                 .iter()
-                .find(|doc| doc.manifest.profiles[0].id == expected["profileId"])
-                .unwrap();
-            let wire = wire_request(
-                cases["challenge"]["code"].as_str().unwrap(),
-                &doc.manifest_fingerprint,
-                &doc.manifest.profiles[0].id,
-                "0.2.0",
-            );
-            assert_eq!(serde_json::to_value(wire).unwrap(), *expected);
+                .filter(|case| case["status"] == 200 && case["request"]["challenge"] == *code)
+            {
+                let expected = &case["request"];
+                let doc = docs
+                    .iter()
+                    .find(|doc| doc.manifest.profiles[0].id == expected["profileId"])
+                    .unwrap();
+                let wire = wire_request(
+                    code.as_str().unwrap(),
+                    &doc.manifest_fingerprint,
+                    &doc.manifest.profiles[0].id,
+                    "0.2.0",
+                );
+                assert_eq!(serde_json::to_value(wire).unwrap(), *expected);
+            }
         }
     }
 
@@ -283,5 +292,31 @@ mod tests {
         let mistyped = normalize_challenge("0123-ILOU-89AB-CDEF").unwrap_err();
         let code = Problem::from(mistyped).code;
         assert_eq!(code.as_deref(), Some(problem::CHALLENGE_INVALID));
+    }
+
+    #[test]
+    fn reads_an_invitation_code_as_the_game_does() {
+        for typed in [
+            "01234-56789-ABCDE-FGHJK",
+            "0123456789abcdefghjk",
+            " o1234 56789 abcde fghjk\n",
+            "OI234-56789-ABCDE-FGHJK",
+            "ol234-56789-abcde-fghjk",
+        ] {
+            assert_eq!(
+                normalize_challenge(typed).unwrap(),
+                "01234-56789-ABCDE-FGHJK"
+            );
+        }
+        for typed in [
+            "",
+            "0123-4567-89AB-CDEO",
+            "01234-56789-ABCDE-FGHJ",
+            "01234-56789-ABCDE-FGHJU",
+            "01234-56789-ABCDE-FGHJKM",
+            "ñ1234-56789-ABCDE-FGHJ",
+        ] {
+            assert!(normalize_challenge(typed).is_err(), "{typed}");
+        }
     }
 }

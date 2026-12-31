@@ -43,6 +43,12 @@ it("shows manifest names and accepts both picked and typed paths", async () => {
       busy={false}
       error={null}
       result={{ mismatched: ["fabric-api"], unmanaged: ["mods/local.jar"] }}
+      codeResult={null}
+      isSendingCode={false}
+      offersCode={true}
+      setupCode=""
+      onSendCode={vi.fn()}
+      onSetupCodeChange={vi.fn()}
       onCheck={check}
       onChange={vi.fn()}
       onRestart={vi.fn()}
@@ -52,6 +58,7 @@ it("shows manifest names and accepts both picked and typed paths", async () => {
   screen.getByText(/^Required versions: Minecraft /);
   screen.getByText("Missing or different: Fabric API.");
   screen.getByText("mods/local.jar");
+  expect(screen.queryByRole("button", { name: "Send code" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Browse" }));
   const input = await screen.findByDisplayValue("/picked");
   const button = screen.getByRole("button", { name: "Check setup" });

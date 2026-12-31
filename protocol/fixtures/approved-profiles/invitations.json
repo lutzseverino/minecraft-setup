@@ -1,0 +1,245 @@
+{
+  "semantics": [
+    "Each case starts from the invitation below, live and not yet accepted in the game.",
+    "A case with 'after' first redeems the named case with the same invitation.",
+    "A successful request saves compliance for the invited player and leaves the invitation pending.",
+    "A failed request creates or updates no compliance record."
+  ],
+  "invitation": {
+    "code": "01234-56789-ABCDE-FGHJK",
+    "invited": "10920508-d5d8-3eed-93d2-92f193afe7d7",
+    "expiresInSeconds": 604800
+  },
+  "cases": [
+    {
+      "id": "invited-baseline",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200
+    },
+    {
+      "id": "invited-visual",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:a13fcd68a4a73c26f36a61b882631c64c6de7d2191af37c610d9b81dbed5b90d",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200
+    },
+    {
+      "id": "repeated-redemption",
+      "after": "invited-baseline",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:a13fcd68a4a73c26f36a61b882631c64c6de7d2191af37c610d9b81dbed5b90d",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200
+    },
+    {
+      "id": "ungrouped-lowercase",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "0123456789abcdefghjk",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200
+    },
+    {
+      "id": "approved-after-the-invitation",
+      "issue": "g1",
+      "publishBeforeCommit": "g3",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200
+    },
+    {
+      "id": "superseded-fingerprint",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:8e9196ea7a50f371544bf388c6374a221b27fcc437126cefc07c3f2c414fea29",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 409,
+      "code": "fingerprint_mismatch"
+    },
+    {
+      "id": "superseded-before-commit",
+      "issue": "g2",
+      "publishBeforeCommit": "g3",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:8e9196ea7a50f371544bf388c6374a221b27fcc437126cefc07c3f2c414fea29",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 409,
+      "code": "fingerprint_mismatch"
+    },
+    {
+      "id": "profile-from-another-manifest",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "visual",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 409,
+      "code": "profile_invalid"
+    },
+    {
+      "id": "unknown-invitation",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 404,
+      "code": "challenge_invalid"
+    },
+    {
+      "id": "cancelled",
+      "state": "cancelled",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 404,
+      "code": "challenge_invalid"
+    },
+    {
+      "id": "consumed",
+      "state": "consumed",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 404,
+      "code": "challenge_invalid"
+    },
+    {
+      "id": "just-before-expiry",
+      "elapsedSeconds": 604799,
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 200
+    },
+    {
+      "id": "expired",
+      "elapsedSeconds": 604800,
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 410,
+      "code": "challenge_expired"
+    },
+    {
+      "id": "cannot-check",
+      "state": "unavailable",
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 503,
+      "code": "attestation_unavailable"
+    },
+    {
+      "id": "unsafe-storage",
+      "storageUnavailable": true,
+      "request": {
+        "protocolVersion": 1,
+        "challenge": "01234-56789-ABCDE-FGHJK",
+        "manifestFingerprint": "msm-v1-sha256:cbd9f94bbef17a42c31f58ef43330d91cb5ce8b75053efdec8befde800fc44fc",
+        "profileId": "baseline",
+        "client": {
+          "name": "minecraft-setup-manager",
+          "version": "0.2.0"
+        }
+      },
+      "status": 503,
+      "code": "attestation_unavailable"
+    }
+  ]
+}

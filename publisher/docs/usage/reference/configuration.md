@@ -18,7 +18,7 @@ adapter, login policy, and player-facing messages.
 | `gate.authme` | `false` | Check only on confirmed AuthMe login. Required for offline enforcement |
 | `gate.identity-forwarding-trusted` | `false` | Legacy setting. Cannot authorize offline enforcement |
 | `gate.failure-policy` | `allow` | Login result in `advisory` mode when setup state is unavailable. `enforce` always refuses |
-| `gate.challenge-ttl` | `10m` | Setup code lifetime, at most 15 minutes |
+| `gate.challenge-ttl` | `10m` | Setup code lifetime, at most 15 minutes. Invitation codes keep their own |
 | `gate.bypass-permission` | `minecraftsetup.bypass` | Permission checked before gating |
 | `messages.catalog` | `''` | Shared JSON file. Empty uses MiniMessage |
 | `messages.setup-manager-url` | `''` | HTTPS download page required with a catalog |

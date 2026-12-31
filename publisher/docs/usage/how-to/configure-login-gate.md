@@ -24,6 +24,20 @@ the gate check bypass and compliance. Missing confirmation logs a warning
 and issues no code. Verify that the next authenticated login succeeds after
 redemption.
 
+## Invitation codes
+
+If [Minecraft Admission](../../../../admission/README.md) is installed, the
+attestation endpoint also accepts the code of a pending invitation. There is
+nothing to configure. Setup Manager sends the code after setup, and the plugin
+records compliance for the invited player, so the first login passes the gate.
+Redeeming admits nobody and leaves the invitation pending. The player still
+enters the code in the game.
+
+Players who join without doing this get a setup code as usual. Without
+Admission only setup codes work. If Admission failed to start or is too old to
+check codes, the endpoint answers `attestation_unavailable`. Update both
+plugins together.
+
 ## When the plugin fails
 
 With `gate.mode: enforce`, a plugin that cannot start refuses everyone,

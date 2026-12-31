@@ -2,7 +2,6 @@ import {
   ArrowLeftIcon,
   ClipboardCheckIcon,
   FileDownIcon,
-  KeyRoundIcon,
   PlayIcon,
   RotateCcwIcon,
 } from "lucide-react";
@@ -16,7 +15,7 @@ import {
   AppCardTitle,
 } from "@/components/app/app-card";
 import { ScreenShell } from "@/components/app/screen-shell";
-import { SetupCodeInput } from "@/components/app/setup-code-input";
+import { SetupCodeCard } from "@/components/app/setup-code-card";
 import { StatusRow } from "@/components/app/status-row";
 import { launcherOptions } from "@/config/setup-options";
 import type {
@@ -30,6 +29,7 @@ type DoneScreenProps = Readonly<{
   codeResult: SetupCodeResult | null;
   isAppUpdating: boolean;
   isSendingCode: boolean;
+  offersCode: boolean;
   onBackToSteps: () => void;
   onExportReport: () => void;
   onRestart: () => void;
@@ -51,6 +51,7 @@ export function DoneScreen({
   codeResult,
   isAppUpdating,
   isSendingCode,
+  offersCode,
   onBackToSteps,
   onExportReport,
   onRestart,
@@ -64,8 +65,6 @@ export function DoneScreen({
   const { t } = useTranslation();
   const isReady = result.overall !== "fail";
   const codeFailed = codeResult?.accepted === false;
-  const canSendCode =
-    !isAppUpdating && !isSendingCode && setupCode.trim() !== "";
   // A problem must not hide below the checks that passed.
   const checks = [...result.checks].sort(
     (a, b) => Number(b.status === "fail") - Number(a.status === "fail"),
@@ -132,40 +131,15 @@ export function DoneScreen({
       title={title()}
     >
       <div className="grid gap-4">
-        {isReady && codeFailed ? (
-          <AppCard>
-            <AppCardHeader>
-              <AppCardTitle className="flex items-center gap-2 text-sm">
-                <KeyRoundIcon className="size-4" />
-                {t("code.retryTitle")}
-              </AppCardTitle>
-            </AppCardHeader>
-            <AppCardContent className="grid gap-3">
-              <div aria-live="assertive">
-                {isSendingCode ? null : (
-                  <StatusRow label={codeResult.message} tone="error" />
-                )}
-              </div>
-              <SetupCodeInput
-                label={t("code.label")}
-                onChange={onSetupCodeChange}
-                onEnter={() => {
-                  if (canSendCode) {
-                    onSendCode();
-                  }
-                }}
-                readOnly={isSendingCode}
-                value={setupCode}
-              />
-              <AppButton
-                className="justify-self-start"
-                disabled={!canSendCode}
-                onClick={onSendCode}
-              >
-                {t(isSendingCode ? "code.sending" : "code.send")}
-              </AppButton>
-            </AppCardContent>
-          </AppCard>
+        {isReady && (codeFailed || offersCode) ? (
+          <SetupCodeCard
+            blocked={isAppUpdating}
+            isSending={isSendingCode}
+            onChange={onSetupCodeChange}
+            onSend={onSendCode}
+            result={codeResult}
+            value={setupCode}
+          />
         ) : null}
         {isReady && !codeFailed ? (
           <AppCard>
@@ -177,6 +151,7 @@ export function DoneScreen({
             </AppCardHeader>
             <AppCardContent className="grid gap-2 text-base leading-7">
               <p>{nextStep()}</p>
+              {codeResult?.next ? <p>{codeResult.next}</p> : null}
               <p className="text-muted-foreground">{t("done.reopen")}</p>
             </AppCardContent>
           </AppCard>

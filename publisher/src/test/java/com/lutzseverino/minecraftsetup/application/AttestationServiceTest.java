@@ -94,6 +94,82 @@ class AttestationServiceTest {
     assertTrue(compliance.find(player).isEmpty());
   }
 
+  private static final ChallengeCode INVITATION = new ChallengeCode("01234-56789-abcde-fghjk");
+
+  private static AttestationService inviting(
+      MemoryComplianceRepository compliance, InvitationLookup invitations) {
+    ManifestSnapshot snapshot = new ManifestSnapshot(FINGERPRINT, Set.of(PROFILE), "{}".getBytes());
+    return new AttestationService(
+        challenges(),
+        compliance,
+        () -> new ManifestGeneration(snapshot),
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        invitations);
+  }
+
+  @Test
+  void invitationCodeRecordsComplianceForTheInvitedPlayerEveryTime() {
+    var compliance = new MemoryComplianceRepository(false);
+    UUID invited = UUID.randomUUID();
+    var service =
+        inviting(
+            compliance,
+            code -> {
+              assertEquals("0123456789ABCDEFGHJK", code.value());
+              return invited;
+            });
+    for (int attempt = 0; attempt < 2; attempt++) {
+      var result = service.redeem(request(INVITATION, FINGERPRINT, PROFILE));
+      assertEquals(FINGERPRINT, result.acceptedFingerprint().orElseThrow());
+      assertEquals(
+          new ComplianceRecord(invited, FINGERPRINT, PROFILE, NOW),
+          compliance.records.remove(invited));
+    }
+  }
+
+  @Test
+  void invitationCodeNeedsACurrentPairAndSafeStorage() {
+    UUID invited = UUID.randomUUID();
+    var compliance = new MemoryComplianceRepository(false);
+    var service = inviting(compliance, code -> invited);
+    assertEquals(
+        AttestationError.FINGERPRINT_MISMATCH,
+        service.redeem(request(INVITATION, fingerprint('b'), PROFILE)).error().orElseThrow());
+    assertEquals(
+        AttestationError.PROFILE_INVALID,
+        service
+            .redeem(request(INVITATION, FINGERPRINT, new ProfileId("other")))
+            .error()
+            .orElseThrow());
+    assertTrue(compliance.records.isEmpty());
+    assertEquals(
+        AttestationError.ATTESTATION_UNAVAILABLE,
+        inviting(new MemoryComplianceRepository(true), code -> invited)
+            .redeem(request(INVITATION, FINGERPRINT, PROFILE))
+            .error()
+            .orElseThrow());
+  }
+
+  @Test
+  void rejectedInvitationCodeRecordsNothing() {
+    for (var error :
+        Set.of(
+            AttestationError.CHALLENGE_INVALID,
+            AttestationError.CHALLENGE_EXPIRED,
+            AttestationError.ATTESTATION_UNAVAILABLE)) {
+      var compliance = new MemoryComplianceRepository(false);
+      var service =
+          inviting(
+              compliance,
+              code -> {
+                throw new InvitationLookup.RejectedException(error);
+              });
+      assertEquals(
+          error, service.redeem(request(INVITATION, FINGERPRINT, PROFILE)).error().orElseThrow());
+      assertTrue(compliance.records.isEmpty());
+    }
+  }
+
   private static ApprovedProfiles approved() {
     return new ApprovedProfiles(Map.of(PROFILE, FINGERPRINT));
   }

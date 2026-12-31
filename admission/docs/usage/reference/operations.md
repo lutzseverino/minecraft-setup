@@ -31,6 +31,12 @@ and issue a new one with the correct name.
 Click the chat message to copy a code without displaying it. The console
 prints the code directly. Share privately. If lost, cancel and reissue.
 
+With the [setup publisher](../../../../publisher/docs/usage/how-to/configure-login-gate.md#invitation-codes)
+installed, tell the player to start with Setup Manager. It asks for this same
+code to report the setup before the first join. That admits nobody and leaves
+the invitation pending, so the player types the code again in the game. An
+expired, cancelled or used code no longer works there either.
+
 Recovery moves **only membership**, preserving the original inviter and start
 date. The old name remains a member until the new name accepts and signs in.
 Then Admission disconnects the old name. Transfer passwords, permissions,

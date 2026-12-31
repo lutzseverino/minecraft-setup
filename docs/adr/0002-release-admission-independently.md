@@ -17,6 +17,12 @@ Keep `admission/` beside `publisher/` and release it independently using
 `admission-v…` tags. Admission listens at `LOWEST` and the setup gate at
 `HIGHEST`. Neither plugin requires the other.
 
+The setup gate can ask Admission at runtime which player a pending invitation
+code is for, so a new player can report their setup before the first join. This
+issues no setup challenge, admits nobody and leaves the invitation pending. Only
+Admission's own login consumes it. Without Admission the gate accepts only its
+own codes.
+
 Admission keeps the vanilla whitelist on and empty, even when startup fails.
 After a failed start it stays enabled and refuses everyone, including
 operators. AuthMe is a soft dependency so this also works when AuthMe is
@@ -24,7 +30,7 @@ missing. If AuthMe stops later, Admission refuses everyone too. Only AuthMe's
 `RegisterEvent` identifies a new account for deletion if admission fails.
 
 The behaviour follows the first deployment's
-[invitations contract](https://github.com/lutzseverino/homelab/blob/3958120387a6ef8ae7cecb85f41a9985f5cde39a/game/contracts/invitations.json),
+[invitations contract](https://github.com/lutzseverino/homelab/blob/3e8d933e9996445bf0bcf6268439b70cd2628704/game/contracts/invitations.json),
 which changes there first.
 
 ## Consequences

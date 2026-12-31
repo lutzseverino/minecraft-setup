@@ -11,10 +11,12 @@ Use the console to admit the first member, even if the owner is an operator.
 3. Put `MinecraftAdmission-<version>.jar` in `plugins/` and start Paper.
 4. Run `invite create Alex` in the console, using the owner's exact name.
    Deliver the console code privately. The invitation expires in seven days.
-5. Connect with that name, submit the code within two minutes, then register
+5. If the server runs the setup publisher, type the code in Setup Manager
+   first and finish the setup.
+6. Connect with that name, submit the code within two minutes, then register
    or sign in with AuthMe. A wrong code or timeout disconnects the client.
    Reconnect to retry a pending invitation.
-6. Grant access to manage invitations through your permissions plugin. For
+7. Grant access to manage invitations through your permissions plugin. For
    LuckPerms, run `lp user Alex permission set maresmemc.invitation.manage true`
    in the console.
 

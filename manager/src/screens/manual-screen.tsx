@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppButton } from "@/components/app/app-button";
 import { ScreenShell } from "@/components/app/screen-shell";
+import { SetupCodeCard } from "@/components/app/setup-code-card";
 import { StatusRow } from "@/components/app/status-row";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,10 +13,16 @@ type ManualScreenProps = Readonly<{
   manifest: SetupManifest;
   busy: boolean;
   error: string | null;
-  result: (ManualCheck & { receipt?: SetupCodeResult }) | null;
+  result: ManualCheck | null;
+  codeResult: SetupCodeResult | null;
+  isSendingCode: boolean;
+  offersCode: boolean;
+  setupCode: string;
   onCheck: (folder: string) => void;
   onChange: () => void;
   onRestart: () => void;
+  onSendCode: (folder: string) => void;
+  onSetupCodeChange: (code: string) => void;
 }>;
 
 export function ManualScreen({
@@ -23,9 +30,15 @@ export function ManualScreen({
   busy,
   error,
   result,
+  codeResult,
+  isSendingCode,
+  offersCode,
+  setupCode,
   onCheck,
   onChange,
   onRestart,
+  onSendCode,
+  onSetupCodeChange,
 }: ManualScreenProps) {
   const { t } = useTranslation();
   const [folder, setFolder] = useState("");
@@ -97,20 +110,17 @@ export function ManualScreen({
               })}
             />
           ))}
-          {result?.receipt ? (
+          {result?.mismatched.length === 0 && (
+            <StatusRow tone="success" label={t("manual.match")} />
+          )}
+          {codeResult && (
             <StatusRow
-              tone={result.receipt.accepted ? "success" : "error"}
+              tone={codeResult.accepted ? "success" : "error"}
               label={
-                result.receipt.accepted
-                  ? result.receipt.message
-                  : t("code.rejected")
+                codeResult.accepted ? codeResult.message : t("code.rejected")
               }
-              detail={result.receipt.accepted ? null : result.receipt.message}
+              detail={codeResult.next}
             />
-          ) : (
-            result?.mismatched.length === 0 && (
-              <StatusRow tone="success" label={t("manual.match")} />
-            )
           )}
           {result && result.unmanaged.length > 0 && (
             <StatusRow
@@ -126,6 +136,17 @@ export function ManualScreen({
             />
           )}
         </div>
+        {result?.mismatched.length === 0 &&
+          (offersCode || codeResult?.accepted === false) && (
+            <SetupCodeCard
+              blocked={busy}
+              isSending={isSendingCode}
+              onChange={onSetupCodeChange}
+              onSend={() => onSendCode(folder)}
+              result={codeResult}
+              value={setupCode}
+            />
+          )}
       </div>
     </ScreenShell>
   );

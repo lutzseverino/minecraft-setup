@@ -247,6 +247,59 @@ function runCase(vector, priorRecord) {
   );
 }
 
+// An invitation has no approval snapshot and stays pending after redemption.
+const invitations = await read("invitations.json");
+const { invitation } = invitations;
+assert.equal(normalize(invitation.code).length, 20);
+
+function redeemInvitation(state, request, vector) {
+  if (vector.state === "unavailable")
+    return { status: 503, code: "attestation_unavailable" };
+  if (
+    ["cancelled", "consumed"].includes(vector.state) ||
+    normalize(request.challenge) !== normalize(invitation.code)
+  )
+    return { status: 404, code: "challenge_invalid" };
+  const pending = {
+    player: invitation.invited,
+    code: invitation.code,
+    issued: state.current,
+    expires: invitation.expiresInSeconds,
+  };
+  return redeem(
+    Object.assign(state, { pending }),
+    request,
+    vector.elapsedSeconds ?? 0,
+    vector.storageUnavailable,
+  );
+}
+
+for (const vector of invitations.cases) {
+  const { id, request } = vector;
+  assert.ok(requestValid(request), id);
+  const state = {
+    current: generation(vector.publishBeforeCommit ?? vector.issue ?? "g3"),
+    record: null,
+  };
+  if (vector.after) {
+    const first = invitations.cases.find((c) => c.id === vector.after);
+    assert.equal(redeemInvitation(state, first.request, first).status, 200, id);
+  }
+  const saved = state.record;
+  const result = redeemInvitation(state, request, vector);
+  assert.equal(result.status, vector.status, id);
+  assert.equal(result.code, vector.code, id);
+  const { manifestFingerprint, profileId } = request;
+  assert.deepEqual(
+    state.record,
+    result.status === 200
+      ? { player: invitation.invited, manifestFingerprint, profileId }
+      : saved,
+    id,
+  );
+}
+assert.equal(new Set(invitations.cases.map((c) => c.id)).size, 15);
+
 const cases = [...vectors.cases, ...interleavings.cases];
 assert.equal(new Set(cases.map((c) => c.id)).size, 21);
 for (const vector of cases) {
@@ -270,5 +323,5 @@ for (const profileId of ["baseline", "visual"]) {
 }
 
 console.log(
-  `Validated ${manifests.size} manifests, ${approvals.size} indexes, ${files.cases.length} file checks, ${catalog.cases.length} compliance and ${cases.length} redemption cases.`,
+  `Validated ${manifests.size} manifests, ${approvals.size} indexes, ${files.cases.length} file checks, ${catalog.cases.length} compliance and ${cases.length} redemption and ${invitations.cases.length} invitation cases.`,
 );

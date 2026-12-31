@@ -24,8 +24,14 @@ against the local files only. Do not fetch resources.
    after saving the record. For success, `compliant` describes whether that
    saved pair still qualifies on reconnect after all publications. For
    failure, verify status, problem code and no change to any saved record.
+4. If the server accepts invitation codes, run
+   [invitations.json](invitations.json). Each case starts with the invitation
+   issued under `issue` (g3 if absent) and nobody signed in. `state` cancels or
+   consumes it, or makes it impossible to check, before the request. The other
+   fields mean the same as above. The invitation stays pending after every case
+   that leaves it live.
 
-The 600-second lifetime and 16-character sample code belong to these tests.
+The lifetimes and sample codes belong to these tests.
 Real challenges require fresh cryptographically secure randomness. See
 [attestation](../../spec/v1/attestation.md) and
 [profile discovery](../../spec/v1/profile-index.md).

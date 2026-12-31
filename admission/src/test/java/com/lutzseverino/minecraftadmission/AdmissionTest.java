@@ -17,6 +17,8 @@ import com.lutzseverino.minecraftadmission.platform.bukkit.Whitelist;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
 import java.io.*;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.nio.file.*;
@@ -216,6 +218,79 @@ class AdmissionTest implements Admission.Players, Commands.Reply {
     sessions.quit(alex.id(), socket);
     registered(alex, null);
     assertTrue(events.isEmpty());
+  }
+
+  @Test
+  void aCodeNamesItsPlayerWithoutUsingTheInvitation() {
+    assertEquals("unknown", service.invited("00000-00000-00000-00000"));
+    var secret = create();
+    var before = saved;
+    for (var typed : List.of(secret, secret, secret.toLowerCase(Locale.ROOT).replace("-", "")))
+      assertEquals(alex.id().toString(), service.invited(typed));
+    assertSame(before, saved);
+    assertEquals("unknown", service.invited(null));
+    assertEquals("unknown", service.invited("0123-4567-89AB-CDEF"));
+
+    assertNull(configure(socket, secret));
+    assertEquals(alex.id().toString(), service.invited(secret));
+    assertEquals("invite.accepted", login());
+    assertEquals("unknown", service.invited(secret));
+  }
+
+  @Test
+  void cancelledReplacedAndExpiredCodesNameNobody() {
+    var cancelled = create();
+    run(console, "cancel Alex");
+    assertEquals("unknown", service.invited(cancelled));
+    var secret = create();
+    assertEquals("unknown", service.invited(cancelled));
+    now += Duration.ofDays(7).toMillis() - 1;
+    assertEquals(alex.id().toString(), service.invited(secret));
+    now++;
+    assertEquals("expired", service.invited(secret));
+    create();
+    assertEquals("unknown", service.invited(secret));
+  }
+
+  @Test
+  void ambiguousLettersInACodeAreReadAsDigits() {
+    var invitation =
+        new Invitation(alex, Records.CONSOLE, now + 1, Code.digest("00111".repeat(4)), null);
+    var one =
+        new Admission(
+            new Records(1, Map.of(alex.id(), invitation), Map.of(), List.of()),
+            next -> fail(),
+            this,
+            () -> now);
+    assertEquals(alex.id().toString(), one.invited("OoIiL-".repeat(4)));
+  }
+
+  @Test
+  void otherPluginsCanTellAFailedStartFromAnUnknownCode() throws Exception {
+    // Only Paper can call JavaPlugin's constructor, so skip it. onEnable never ran either.
+    var factory = Class.forName("sun.reflect.ReflectionFactory");
+    var constructor =
+        (Constructor<?>)
+            factory
+                .getMethod("newConstructorForSerialization", Class.class, Constructor.class)
+                .invoke(
+                    factory.getMethod("getReflectionFactory").invoke(null),
+                    MinecraftAdmissionPlugin.class,
+                    Object.class.getConstructor());
+    var plugin = constructor.newInstance();
+    var method = MinecraftAdmissionPlugin.class.getMethod("invitedPlayer", String.class);
+    assertEquals(String.class, method.getReturnType());
+    var secret = create();
+    var failure =
+        assertThrows(InvocationTargetException.class, () -> method.invoke(plugin, secret));
+    assertInstanceOf(IllegalStateException.class, failure.getCause());
+    assertFalse(failure.getCause().getMessage().contains(secret));
+
+    var running = MinecraftAdmissionPlugin.class.getDeclaredField("running");
+    running.setAccessible(true);
+    running.set(plugin, service);
+    assertEquals(alex.id().toString(), method.invoke(plugin, secret));
+    assertEquals("unknown", method.invoke(plugin, "wrong"));
   }
 
   final Commands.Access issuer = new Commands.Access(Person.offline("Ivy"), true, true, false);

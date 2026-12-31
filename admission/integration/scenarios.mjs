@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { offlineId } from "../../publisher/integration/client.mjs";
-import { challenge } from "../../publisher/integration/publisher.mjs";
+import { attest, challenge } from "../../publisher/integration/publisher.mjs";
 import { Guest, nodes, plain } from "./client.mjs";
 
 const password = "LocalFixture82";
@@ -204,6 +204,48 @@ async function gate(world) {
       assert.match((await guest.kick()).text, challenge);
     });
     members(world, ["Invited", "Returning"]);
+  });
+  await check("without redemption a new player gets a setup code", async () => {
+    const secret = await invite(world, "create Unprepared");
+    await visit(world, "Unprepared", async (guest) => {
+      await enter(world, guest, secret);
+      await register(guest);
+      await welcomed(world, guest, "Unprepared");
+      assert.match((await guest.kick()).text, challenge);
+    });
+  });
+  await check("an invitation code reports the setup before joining", async () => {
+    const secret = await invite(world, "create Prepared");
+    const { publisher, server } = world;
+    const [pair] = publisher.initial;
+    const printed = () =>
+      server.lines.filter((line) =>
+        line.replaceAll("-", "").includes(secret.replaceAll("-", "")),
+      ).length;
+    const before = printed();
+    // Redeeming repeats, admits nobody and leaves the invitation pending.
+    await attest(publisher, secret, pair);
+    await attest(publisher, secret.toLowerCase(), pair);
+    members(world, ["Invited", "Returning", "Unprepared"]);
+    await visit(world, "Prepared", async (guest) => {
+      const dialog = await guest.dialog();
+      const body = [...nodes(dialog.body)].find((node) => node.contents);
+      // The blank line must reach the client.
+      assert.equal(
+        plain(body.contents),
+        text(world, "invite.code-prompt", {}, "en_GB"),
+      );
+      await enter(world, guest, secret);
+      await register(guest);
+      await welcomed(world, guest, "Prepared");
+      // The setup gate decides in the same event, right after the welcome.
+      await delay(1500);
+      assert.equal(guest.disconnect, undefined);
+      assert.equal(guest.error, undefined);
+    });
+    members(world, ["Invited", "Returning", "Unprepared", "Prepared"]);
+    await attest(publisher, secret, pair, 404, "challenge_invalid");
+    assert.equal(printed(), before);
   });
 }
 

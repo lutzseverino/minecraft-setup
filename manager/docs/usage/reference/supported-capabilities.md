@@ -13,7 +13,7 @@ validate.
 | Multiplayer server entry | Supported | Preserves unrelated entries in `servers.dat` |
 | Setup updates | Supported | Previews additions, changes, and safe removals before applying them |
 | Application updates | Prepared | [Updater artifacts](application-updates.md#bootstrap-state) published with the selected key. Native updating remains unproven. |
-| Server setup codes | Supported | Checks in with the server only after local validation passes |
+| Setup and invitation codes | Supported | Checks in with the server only after local validation passes |
 | SKlauncher 3.2 | Supported | Requires a live standard workspace marker; see [launcher evidence](launcher-validation.md) |
 | Relocated SKlauncher and SKlauncher 4.0 | Unsupported | Disabled until their workspace or instance contracts can be discovered safely |
 | Approved profiles | Supported | Select or switch profiles within one saved server |

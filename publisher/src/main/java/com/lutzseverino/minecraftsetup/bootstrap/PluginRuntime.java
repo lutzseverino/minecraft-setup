@@ -19,6 +19,7 @@ import com.lutzseverino.minecraftsetup.infrastructure.persistence.InMemoryChalle
 import com.lutzseverino.minecraftsetup.infrastructure.persistence.JsonComplianceRepository;
 import com.lutzseverino.minecraftsetup.infrastructure.persistence.SecureChallengeCodeGenerator;
 import com.lutzseverino.minecraftsetup.infrastructure.publisher.AtomicFileManifestPublisher;
+import com.lutzseverino.minecraftsetup.platform.bukkit.AdmissionAdapter;
 import com.lutzseverino.minecraftsetup.platform.bukkit.AuthMeAdapter;
 import com.lutzseverino.minecraftsetup.platform.bukkit.AuthMeLoginListener;
 import com.lutzseverino.minecraftsetup.platform.bukkit.BukkitSettingsReader;
@@ -98,7 +99,9 @@ final class PluginRuntime implements AutoCloseable {
       synchronized (manifests) {
         var compliance = new JsonComplianceRepository(recordsPath, previous != null);
         var loginGate = new LoginGateService(policy, manifests, compliance, challengeIssuer);
-        var attestations = new AttestationService(challenges, compliance, manifests, clock);
+        var attestations =
+            new AttestationService(
+                challenges, compliance, manifests, clock, new AdmissionAdapter(manager));
         String bypass = settings.gate().bypassPermission();
         if (authMe != null) {
           var login =

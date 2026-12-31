@@ -1,17 +1,20 @@
 package com.lutzseverino.minecraftsetup.application;
 
+import com.lutzseverino.minecraftsetup.domain.ApprovedProfiles;
 import com.lutzseverino.minecraftsetup.domain.ComplianceRecord;
 import com.lutzseverino.minecraftsetup.domain.ManifestGeneration;
 import com.lutzseverino.minecraftsetup.domain.SetupChallenge;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.UUID;
 
 public final class AttestationService implements AutoCloseable {
   private final ChallengeRepository challenges;
   private final ComplianceRepository compliance;
   private final ManifestSnapshotProvider manifests;
   private final Clock clock;
+  private final InvitationLookup invitations;
   private boolean closed;
 
   public AttestationService(
@@ -19,10 +22,27 @@ public final class AttestationService implements AutoCloseable {
       ComplianceRepository compliance,
       ManifestSnapshotProvider manifests,
       Clock clock) {
+    this(
+        challenges,
+        compliance,
+        manifests,
+        clock,
+        code -> {
+          throw new InvitationLookup.RejectedException(AttestationError.CHALLENGE_INVALID);
+        });
+  }
+
+  public AttestationService(
+      ChallengeRepository challenges,
+      ComplianceRepository compliance,
+      ManifestSnapshotProvider manifests,
+      Clock clock,
+      InvitationLookup invitations) {
     this.challenges = Objects.requireNonNull(challenges, "challenges");
     this.compliance = Objects.requireNonNull(compliance, "compliance");
     this.manifests = Objects.requireNonNull(manifests, "manifests");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.invitations = Objects.requireNonNull(invitations, "invitations");
   }
 
   // Drain a pending save before reload reopens compliance.json.
@@ -48,6 +68,15 @@ public final class AttestationService implements AutoCloseable {
     } catch (ManifestUnavailableException exception) {
       return AttestationResult.rejected(AttestationError.ATTESTATION_UNAVAILABLE);
     }
+    var current = manifest.approvals();
+    if (request.challenge().isInvitation()) {
+      try {
+        // An invitation has no approval snapshot and stays pending until the player joins.
+        return save(invitations.invitedPlayer(request.challenge()), current, current, request, now);
+      } catch (InvitationLookup.RejectedException rejected) {
+        return AttestationResult.rejected(rejected.error());
+      }
+    }
     ChallengeReservation reservation = challenges.reserve(request.challenge(), now);
     if (reservation.status() != ChallengeReservationStatus.RESERVED) {
       return AttestationResult.rejected(
@@ -58,28 +87,31 @@ public final class AttestationService implements AutoCloseable {
           });
     }
     SetupChallenge challenge = reservation.challenge().orElseThrow();
+    var result = save(challenge.playerId(), challenge.approvals(), current, request, now);
+    if (result.error().isPresent()) challenges.restore(challenge, now);
+    return result;
+  }
 
-    var issued = challenge.approvals();
-    var current = manifest.approvals();
+  private AttestationResult save(
+      UUID playerId,
+      ApprovedProfiles issued,
+      ApprovedProfiles current,
+      AttestationRequest request,
+      Instant now) {
     var fingerprint = request.manifestFingerprint();
     if (!issued.pairs().containsValue(fingerprint) || !current.pairs().containsValue(fingerprint)) {
-      challenges.restore(challenge, now);
       return AttestationResult.rejected(AttestationError.FINGERPRINT_MISMATCH);
     }
     if (!issued.contains(request.profileId(), fingerprint)
         || !current.contains(request.profileId(), fingerprint)) {
-      challenges.restore(challenge, now);
       return AttestationResult.rejected(AttestationError.PROFILE_INVALID);
     }
 
     try {
-      compliance.save(
-          new ComplianceRecord(
-              challenge.playerId(), request.manifestFingerprint(), request.profileId(), now));
+      compliance.save(new ComplianceRecord(playerId, fingerprint, request.profileId(), now));
     } catch (RepositoryException exception) {
-      challenges.restore(challenge, now);
       return AttestationResult.rejected(AttestationError.ATTESTATION_UNAVAILABLE);
     }
-    return AttestationResult.accepted(request.manifestFingerprint());
+    return AttestationResult.accepted(fingerprint);
   }
 }

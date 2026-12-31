@@ -104,9 +104,15 @@ export default function App() {
               busy={wizard.isValidating || updater.isUpdating}
               error={wizard.planError}
               result={wizard.manualResult}
+              codeResult={wizard.codeResult}
+              isSendingCode={wizard.isValidating}
+              offersCode={wizard.offersCode}
+              setupCode={wizard.setupCode}
               onCheck={wizard.runManualCheck}
               onChange={wizard.clearWork}
               onRestart={wizard.restart}
+              onSendCode={(folder) => void wizard.sendCode(folder)}
+              onSetupCodeChange={wizard.changeSetupCode}
             />
           ) : null}
           {wizard.step === "install" ? (
@@ -126,6 +132,7 @@ export default function App() {
               codeResult={wizard.codeResult}
               isAppUpdating={updater.isUpdating}
               isSendingCode={wizard.isValidating}
+              offersCode={wizard.offersCode}
               onBackToSteps={() => wizard.setStep("install")}
               onExportReport={() => void wizard.exportReport()}
               onRestart={wizard.restart}

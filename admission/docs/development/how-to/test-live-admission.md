@@ -30,7 +30,8 @@ Every line starts with `PASS` and the exit status is 0. Three independent
 groups run at once, each on its own temporary loopback server:
 
 - `gate`: exact names on refusal, correcting capitalization by cancelling and
-  reissuing, fresh registration before the setup gate and reuse of an existing password.
+  reissuing, fresh registration before the setup gate, reuse of an existing password
+  and a first join without a setup kick after redeeming the invitation code over HTTP.
 - `people`: AuthMe's own dialogs, private codes, permissions, revocation and
   recovery.
 - `restart`: saved memberships and invitations, an empty whitelist, refusal

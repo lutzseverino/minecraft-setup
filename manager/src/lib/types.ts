@@ -212,6 +212,8 @@ export type ValidationResult = Readonly<{
 export type SetupCodeResult = Readonly<{
   accepted: boolean;
   message: string;
+  /** What is left to do with an accepted code. */
+  next?: string;
 }>;
 
 export type DiagnosticBundle = Readonly<{

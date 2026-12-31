@@ -30,7 +30,7 @@ Version 1 is defined by these normative artifacts:
 | [`spec/v1/canonicalization.md`](spec/v1/canonicalization.md) | Normalization and stable fingerprints |
 | [`spec/v1/public-addresses.md`](spec/v1/public-addresses.md) | Public download addresses and development exception |
 | [`spec/v1/http.md`](spec/v1/http.md) | Discovery and publication over HTTPS |
-| [`spec/v1/attestation.md`](spec/v1/attestation.md) | Optional setup challenge and attestation exchange |
+| [`spec/v1/attestation.md`](spec/v1/attestation.md) | Optional setup challenge, invitation code and attestation exchange |
 
 The fixtures under [`fixtures/v1`](fixtures/v1) are executable conformance
 examples. Their catalog records whether each document is valid, the expected

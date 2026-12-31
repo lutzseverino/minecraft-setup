@@ -111,9 +111,11 @@ command uses `tauri-plugin-dialog` to return a chosen path. The webview gets
 no dialog plugin permissions. `minecraft/manual.rs` reads the folder and
 compares observed paths and digests against the selected resources.
 
-When the player enters a setup code, the backend repeats local validation and
-redeems that code against the approved manifest origin. React never submits an
-attestation directly.
+When the player enters a setup or invitation code, the backend repeats local
+validation and redeems that code against the approved manifest origin. React
+never submits an attestation directly. The server answers both kinds with the
+same problem codes, so for an invitation code the frontend prefers
+`errors.<code>_invitation`.
 
 Failed commands return a message and, for problems a player is likely to meet,
 a stable code. Backend functions keep plain string errors: `system/problem.rs`
@@ -124,7 +126,8 @@ To explain a new problem, add its code in `problem.rs` and its text in every
 language.
 
 One press on the steps screen applies the setup, validates it and redeems the
-code. The final screen can redeem another code without applying setup again.
+code. The final screen can redeem another code without applying setup again. It
+also offers the code box after a first setup that sent no code.
 
 Updater-enabled release builds also perform a non-blocking application update
 check.

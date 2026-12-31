@@ -18,14 +18,17 @@ The app consumes a strict declarative manifest describing the Minecraft version,
 loader, resources, launcher profile, and multiplayer entry. It never accepts
 scripts or shell commands from a server.
 
-1. Enter the server's Minecraft address, and the setup code if Minecraft showed one.
+1. Enter the server's Minecraft address and your code. New players type the
+   invitation code they were sent. Returning players type the setup code if
+   Minecraft showed one. Leave the field empty if you have no code.
 2. Choose a launcher or **Manual setup**, then an approved profile. The app
    selects a launcher for you only if it finds just one.
 3. Review the steps and press **Set up**, or **Continue** if the setup is already
    up to date. For a read-only manual check, browse to a game folder or type its
    path.
 4. Setup checks itself, sends the code if there is one and says what to do next.
-   If the server does not accept the code, enter a new one on the same screen.
+   If the server does not accept the code, or you are new and sent none, enter
+   it on the same screen. Minecraft asks for an invitation code again when you join.
 5. Reopen the app later to update or send a new code. The last server is filled
    in, and the app goes straight to the steps with the last launcher and profile.
 

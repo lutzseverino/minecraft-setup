@@ -1,5 +1,6 @@
 package com.lutzseverino.minecraftadmission.application;
 
+import com.lutzseverino.minecraftadmission.domain.Code;
 import com.lutzseverino.minecraftadmission.domain.Records;
 import com.lutzseverino.minecraftadmission.domain.Records.*;
 import java.io.IOException;
@@ -56,6 +57,15 @@ public final class Admission {
     var invitation = state.invitations().get(id);
     if (invitation == null) return "invite.required";
     return invitation.live(now()) ? null : "invite.expired";
+  }
+
+  /** The ID of the player a live code invites, "expired" or "unknown". */
+  public String invited(String code) {
+    for (var invitation : records.invitations().values()) {
+      if (Code.matches(invitation.digest(), code))
+        return invitation.live(now()) ? invitation.player().id().toString() : "expired";
+    }
+    return "unknown";
   }
 
   // Stage all changes, including the audit, before publishing any side effects.

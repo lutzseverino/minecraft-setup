@@ -93,15 +93,11 @@ export function ServerScreen({
             <p className="text-sm text-muted-foreground">{t("server.help")}</p>
             <div className="mt-3 grid gap-2 border-t-2 border-[var(--bevel-line)] pt-4">
               <SetupCodeInput
-                label={t("server.codeLabel")}
                 onChange={onSetupCodeChange}
                 onEnter={continueIfReady}
                 readOnly={isResolving}
                 value={setupCode}
               />
-              <p className="text-sm text-muted-foreground">
-                {t("server.codeHelp")}
-              </p>
             </div>
           </AppCardContent>
         </AppCard>

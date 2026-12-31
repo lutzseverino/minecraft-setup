@@ -73,9 +73,6 @@
     "addressLabel": "Dirección del servidor",
     "addressPlaceholder": "play.example.com",
     "help": "La misma dirección que usas en Minecraft.",
-    "codeLabel": "Código de configuración (opcional)",
-    "codePlaceholder": "0123-4567-89AB-CDEF",
-    "codeHelp": "Solo si Minecraft te mostró un código al intentar entrar.",
     "checking": "Buscando",
     "errorLabel": "No se pudo obtener la configuración",
     "savedTitle": "Servidores guardados",
@@ -244,9 +241,12 @@
   "code": {
     "acceptedTitle": "El servidor ha aceptado tu código.",
     "accepted": "El servidor ha aceptado tu código. Ya puedes entrar en {{server}}.",
+    "typeAgain": "Al entrar, Minecraft te pedirá el código de tu invitación. Escribe el mismo otra vez.",
     "rejected": "El servidor todavía no ha aceptado tu código.",
     "retryTitle": "Envía el código otra vez",
-    "label": "Código de configuración",
+    "lateTitle": "¿Aún no has enviado tu código?",
+    "label": "Código de invitación o de Minecraft",
+    "help": "Si es la primera vez que entras en este servidor, escribe el código de tu invitación. Si ya juegas en él y Minecraft te mostró un código, escribe ese.",
     "send": "Enviar código",
     "sending": "Enviando"
   },
@@ -280,9 +280,12 @@
     "download_failed": "Un archivo no se ha descargado bien. Inténtalo de nuevo. Si sigue fallando, avisa a quien lleva el servidor.",
     "mojang_download_failed": "No se pudo descargar de Mojang la información de esta versión de Minecraft. Revisa tu conexión a internet e inténtalo de nuevo.",
     "files_in_use": "Minecraft está usando estos archivos. Cierra Minecraft e inténtalo de nuevo.",
-    "challenge_invalid": "Este código no es correcto o ya se ha usado. Compáralo con el que muestra Minecraft, o entra otra vez en el servidor para obtener uno nuevo.",
+    "challenge_invalid": "Este código no es correcto o ya se ha usado. Compáralo con el de tu invitación o con el que muestra Minecraft. Si te lo dio Minecraft, puedes entrar otra vez en el servidor para obtener uno nuevo.",
+    "challenge_invalid_invitation": "Este código de invitación no es correcto o ya no sirve. Compáralo con el que te enviaron. Si ya entraste con él, entra otra vez y usa el código que muestre Minecraft. Si no, pide uno nuevo a quien te invitó.",
     "challenge_expired": "Este código ha caducado. Entra otra vez en el servidor para obtener uno nuevo.",
+    "challenge_expired_invitation": "Tu invitación ha caducado. Pide una nueva a quien te invitó.",
     "fingerprint_mismatch": "Este código es de otra configuración. Empieza de nuevo para obtener la actual y entra otra vez en el servidor para que te dé un código nuevo.",
+    "fingerprint_mismatch_invitation": "La configuración del servidor ha cambiado. Empieza de nuevo para obtener la actual y escribe otra vez el mismo código de invitación.",
     "profile_invalid": "$t(errors.fingerprint_mismatch)",
     "rate_limited": "Se han probado demasiados códigos. Espera un minuto e inténtalo de nuevo."
   }

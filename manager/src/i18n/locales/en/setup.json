@@ -73,9 +73,6 @@
     "addressLabel": "Server address",
     "addressPlaceholder": "play.example.com",
     "help": "The same address you use in Minecraft.",
-    "codeLabel": "Setup code (optional)",
-    "codePlaceholder": "0123-4567-89AB-CDEF",
-    "codeHelp": "Only if Minecraft showed you a code when you tried to join.",
     "checking": "Checking",
     "errorLabel": "Could not get the setup",
     "savedTitle": "Saved servers",
@@ -244,9 +241,12 @@
   "code": {
     "acceptedTitle": "The server accepted your code.",
     "accepted": "The server accepted your code. You can join {{server}} now.",
+    "typeAgain": "When you join, Minecraft will ask for your invitation code. Type the same one once more.",
     "rejected": "The server has not accepted your code yet.",
     "retryTitle": "Send the code again",
-    "label": "Setup code",
+    "lateTitle": "Haven't sent your code yet?",
+    "label": "Invitation code or code from Minecraft",
+    "help": "If this is your first time on this server, type the code from your invitation. If you already play here and Minecraft showed you a code, type that one.",
     "send": "Send code",
     "sending": "Sending"
   },
@@ -280,9 +280,12 @@
     "download_failed": "A file did not download correctly. Try again. If it keeps failing, tell whoever runs the server.",
     "mojang_download_failed": "Minecraft's version details could not be downloaded from Mojang. Check your internet connection and try again.",
     "files_in_use": "Minecraft is using these files. Close Minecraft and try again.",
-    "challenge_invalid": "This code is wrong or was already used. Compare it with the one Minecraft shows, or join the server again to get a new one.",
+    "challenge_invalid": "This code is wrong or was already used. Compare it with the one in your invitation or the one Minecraft shows. If Minecraft gave it to you, you can join the server again to get a new one.",
+    "challenge_invalid_invitation": "This invitation code is wrong or no longer works. Compare it with the one you were sent. If you already joined with it, join again and use the code Minecraft shows. If not, ask whoever invited you for a new one.",
     "challenge_expired": "This code has expired. Join the server again to get a new one.",
+    "challenge_expired_invitation": "Your invitation has expired. Ask whoever invited you for a new one.",
     "fingerprint_mismatch": "This code is for another setup. Start over to get the current one, then join the server again for a new code.",
+    "fingerprint_mismatch_invitation": "The server's setup has changed. Start over to get the current one and type the same invitation code again.",
     "profile_invalid": "$t(errors.fingerprint_mismatch)",
     "rate_limited": "Too many codes were tried. Wait a minute and try again."
   }

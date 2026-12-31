@@ -12,6 +12,7 @@ import java.nio.file.*;
 import java.util.*;
 import net.kyori.adventure.text.*;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -55,6 +56,20 @@ class MessagesTest {
             .render("invite.code-label", Locale.ENGLISH, Map.of())
             .toString()
             .contains("Server"));
+  }
+
+  @Test
+  void dialogKeepsTheBlankLineBeforeSetupManager() {
+    var prompt =
+        new Messages(MessageCatalogReader.bundled())
+            .render("invite.code-prompt", Locale.ENGLISH, Map.of());
+    assertEquals(
+        """
+        Enter the code you got from the person who invited you. Don't show it on stream.
+
+        Haven't used Setup Manager yet? Start there: it asks for this same code.\
+        """,
+        PlainTextComponentSerializer.plainText().serialize(prompt));
   }
 
   @Test

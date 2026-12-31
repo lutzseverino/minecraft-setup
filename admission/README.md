@@ -3,6 +3,8 @@
 Minecraft Admission lets invited players join an offline-mode Paper server.
 A player enters a single-use code before signing in with AuthMe. Membership
 starts only after successful authentication. Returning members skip the dialog.
+If the server also runs the [setup publisher](../publisher/README.md), players
+type the same code in Setup Manager first to report their setup.
 
 Use Paper with the 1.21.11 dialog and configuration APIs or newer, the Java
 version required by your server (at least 21), and AuthMe 6. The target setup

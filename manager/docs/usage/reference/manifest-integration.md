@@ -58,7 +58,7 @@ Other files directly inside the selected target directories are reported
 separately and ignored. Locally installed Minecraft and loader versions are
 informational.
 
-With a setup code the backend repeats validation and sends the same
+With a setup or invitation code the backend repeats validation and sends the same
 [attestation](../../../../protocol/spec/v1/attestation.md) for either route,
 using the selected profile ID and the fingerprint of its complete manifest.
 

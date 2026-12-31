@@ -14,6 +14,21 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MinecraftAdmissionPlugin extends JavaPlugin {
+  private volatile Admission running;
+
+  /**
+   * Finds whom an invitation code is for. Other plugins call this by reflection, from any thread.
+   * It changes nothing, so the player still has to enter the code in the game.
+   *
+   * @return the invited player's UUID, {@code "expired"}, or {@code "unknown"} for any other code
+   * @throws IllegalStateException if invitations cannot be checked because admission did not start
+   */
+  public String invitedPlayer(String code) {
+    var admission = running;
+    if (admission == null) throw new IllegalStateException("Admission is not running");
+    return admission.invited(code);
+  }
+
   @Override
   public void onEnable() {
     Messages messages = null;
@@ -41,6 +56,7 @@ public final class MinecraftAdmissionPlugin extends JavaPlugin {
       auth.register(listener);
       manager.registerEvents(listener, this);
       getCommand("invite").setExecutor(new InviteCommand(new Commands(admission), auth, messages));
+      running = admission;
     } catch (Exception | LinkageError failure) {
       HandlerList.unregisterAll(this);
       getLogger()

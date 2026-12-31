@@ -41,6 +41,8 @@ class ChallengeCodeFilterTest {
       var failure = new IllegalStateException("test");
       org.apache.logging.log4j.message.Message unrelated =
           new SimpleMessage("No code: OOOO-IIII-LLLL-UUUU, abcd-1234-5678-90ab");
+      // The first owner reads this code in the console, where admission prints it.
+      var invitation = "Invitation code for Alex: 01234-56789-ABCDE-FGHJK";
       var filter = new ChallengeCodeFilter(context);
       logger.info("{} lost connection: {}", "Player", "Example\nEnter " + CODE + ".");
       logger.warn("Plain " + CODE + " and ZZZZ-ZZZZ-ZZZZ-ZZZZ");
@@ -48,6 +50,7 @@ class ChallengeCodeFilterTest {
       logger.info((Object) ("Object " + CODE));
       logger.logMessage("bridge", Level.INFO, null, new SimpleMessage("Direct " + CODE), null);
       logger.info(unrelated);
+      logger.info(invitation);
       logger.debug("Hidden {}", CODE);
       logger.info(
           "Normal {}",
@@ -69,6 +72,7 @@ class ChallengeCodeFilterTest {
               "Object [REDACTED]",
               "Direct [REDACTED]",
               unrelated.getFormattedMessage(),
+              invitation,
               "Normal value-1",
               "After removal " + CODE),
           events.stream().map(event -> event.getMessage().getFormattedMessage()).toList());
@@ -77,6 +81,7 @@ class ChallengeCodeFilterTest {
               Level.INFO,
               Level.WARN,
               Level.ERROR,
+              Level.INFO,
               Level.INFO,
               Level.INFO,
               Level.INFO,

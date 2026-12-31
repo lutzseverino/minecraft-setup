@@ -71,6 +71,19 @@ it.each([
   }
 });
 
+it.each(["challenge_invalid", "challenge_expired", "fingerprint_mismatch"])(
+  "explains %s without assuming that Minecraft showed the code",
+  (code) => {
+    for (const language of ["en", "es", "ca"] as const) {
+      const t = i18next.getFixedT(language);
+      const problem = { code, message: "Raw detail" };
+      const invitation = problemText(problem, t, undefined, "invitation");
+      expect(invitation).toMatch(/invita/);
+      expect(invitation).not.toBe(problemText(problem, t));
+    }
+  },
+);
+
 it("keeps the original detail of any other problem", () => {
   const t = i18next.getFixedT("es");
   const expected = "Algo ha salido mal. Detalles: Raw detail";

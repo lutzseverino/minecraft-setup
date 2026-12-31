@@ -52,3 +52,23 @@ test("attestation request rejects weak or ambiguous codes", async () => {
   assert.equal(validate({ ...base, challenge: "0123-ILOU-89AB-CDEF" }), false);
   assert.equal(validate({ ...base, challenge: "-01234567-89ABCDEF-" }), true);
 });
+
+test("attestation request accepts a 20-symbol invitation code", async () => {
+  const validate = await validator("attestation-request");
+  const accepts = (challenge) =>
+    validate({
+      protocolVersion: 1,
+      challenge,
+      manifestFingerprint: `msm-v1-sha256:${"a".repeat(64)}`,
+      profileId: "standard",
+      client: { name: "client", version: "1" },
+    });
+
+  assert.equal(accepts("01234-56789-ABCDE-FGHJK"), true);
+  assert.equal(accepts("0123456789abcdefghjk"), true);
+  assert.equal(accepts("-0123-4567-89AB-CDEF-GHJK-"), true);
+  for (const length of [15, 17, 18, 19, 21, 24, 32, 36, 40])
+    assert.equal(accepts("0".repeat(length)), false, String(length));
+  assert.equal(accepts("O1234-56789-ABCDE-FGHJK"), false);
+  assert.equal(accepts("01234 56789 ABCDE FGHJK"), false);
+});

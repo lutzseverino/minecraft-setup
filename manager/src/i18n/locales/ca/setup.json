@@ -73,9 +73,6 @@
     "addressLabel": "Adreça del servidor",
     "addressPlaceholder": "play.example.com",
     "help": "La mateixa adreça que fas servir al Minecraft.",
-    "codeLabel": "Codi de configuració (opcional)",
-    "codePlaceholder": "0123-4567-89AB-CDEF",
-    "codeHelp": "Només si el Minecraft t’ha mostrat un codi en intentar entrar.",
     "checking": "S’està cercant",
     "errorLabel": "No s’ha pogut obtenir la configuració",
     "savedTitle": "Servidors desats",
@@ -244,9 +241,12 @@
   "code": {
     "acceptedTitle": "El servidor ha acceptat el teu codi.",
     "accepted": "El servidor ha acceptat el teu codi. Ja pots entrar a {{server}}.",
+    "typeAgain": "En entrar, el Minecraft et demanarà el codi de la teva invitació. Escriu el mateix una altra vegada.",
     "rejected": "El servidor encara no ha acceptat el teu codi.",
     "retryTitle": "Torna a enviar el codi",
-    "label": "Codi de configuració",
+    "lateTitle": "Encara no has enviat el teu codi?",
+    "label": "Codi d’invitació o del Minecraft",
+    "help": "Si és el primer cop que entres en aquest servidor, escriu el codi de la teva invitació. Si ja hi jugues i el Minecraft t’ha mostrat un codi, escriu aquest.",
     "send": "Envia el codi",
     "sending": "S’està enviant"
   },
@@ -280,9 +280,12 @@
     "download_failed": "Un fitxer no s’ha baixat bé. Torna-ho a provar. Si continua fallant, avisa qui porta el servidor.",
     "mojang_download_failed": "No s’ha pogut baixar de Mojang la informació d’aquesta versió del Minecraft. Revisa la connexió a internet i torna-ho a provar.",
     "files_in_use": "El Minecraft està fent servir aquests fitxers. Tanca el Minecraft i torna-ho a provar.",
-    "challenge_invalid": "Aquest codi no és correcte o ja s’ha fet servir. Compara’l amb el que mostra el Minecraft, o torna a entrar al servidor per obtenir-ne un de nou.",
+    "challenge_invalid": "Aquest codi no és correcte o ja s’ha fet servir. Compara’l amb el de la teva invitació o amb el que mostra el Minecraft. Si te’l va donar el Minecraft, pots tornar a entrar al servidor per obtenir-ne un de nou.",
+    "challenge_invalid_invitation": "Aquest codi d’invitació no és correcte o ja no serveix. Compara’l amb el que et van enviar. Si ja hi vas entrar amb aquest codi, torna a entrar i fes servir el que mostri el Minecraft. Si no, demana’n un de nou a qui et va convidar.",
     "challenge_expired": "Aquest codi ha caducat. Torna a entrar al servidor per obtenir-ne un de nou.",
+    "challenge_expired_invitation": "La teva invitació ha caducat. Demana'n una de nova a qui et va convidar.",
     "fingerprint_mismatch": "Aquest codi és d’una altra configuració. Torna a començar per obtenir l’actual i torna a entrar al servidor perquè et doni un codi nou.",
+    "fingerprint_mismatch_invitation": "La configuració del servidor ha canviat. Torna a començar per obtenir l’actual i torna a escriure el mateix codi d’invitació.",
     "profile_invalid": "$t(errors.fingerprint_mismatch)",
     "rate_limited": "S’han provat massa codis. Espera un minut i torna-ho a provar."
   }

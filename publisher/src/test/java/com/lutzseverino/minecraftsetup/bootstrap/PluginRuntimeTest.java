@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -59,6 +60,7 @@ class PluginRuntimeTest {
   @TempDir Path root;
   private final YamlConfiguration config = new YamlConfiguration();
   private boolean failRegistration;
+  private Plugin admission;
   private StartupRefusal refusal;
   private Plugin plugin;
   private PluginRuntime active;
@@ -85,6 +87,10 @@ class PluginRuntimeTest {
                 getClass().getClassLoader(),
                 new Class<?>[] {PluginManager.class},
                 (proxy, method, args) -> {
+                  if (method.getName().equals("getPlugin")) {
+                    assertEquals("MinecraftAdmission", args[0]);
+                    return admission;
+                  }
                   assertEquals("registerEvents", method.getName());
                   if (args[0] instanceof StartupRefusal startup) {
                     refusal = startup;
@@ -296,6 +302,74 @@ class PluginRuntimeTest {
     assertEquals(200, redeem(nextPort, challenge(player)));
     reload();
     assertEquals(PlayerLoginEvent.Result.ALLOWED, login(player).getResult());
+  }
+
+  /** The method the publisher looks for in the admission plugin's main class. */
+  public interface Admission extends Plugin {
+    String invitedPlayer(String code);
+  }
+
+  private static <T extends Plugin> T admission(
+      Class<T> type, boolean enabled, UnaryOperator<String> invited) {
+    return type.cast(
+        Proxy.newProxyInstance(
+            type.getClassLoader(),
+            new Class<?>[] {type},
+            (proxy, method, args) ->
+                switch (method.getName()) {
+                  case "isEnabled" -> enabled;
+                  case "invitedPlayer" -> invited.apply((String) args[0]);
+                  default -> throw new AssertionError(method);
+                }));
+  }
+
+  private static final String INVITATION = "01234-56789-abcde-fghjk";
+
+  @Test
+  void anInvitationCodeLetsItsPlayerInWithoutASetupKick() throws Exception {
+    UUID player = UUID.randomUUID();
+    admission =
+        admission(
+            Admission.class,
+            true,
+            code -> code.equals("0123456789ABCDEFGHJK") ? player.toString() : "unknown");
+    assertEquals(200, redeem(port, INVITATION));
+    assertEquals(200, redeem(port, INVITATION));
+    assertEquals(PlayerLoginEvent.Result.ALLOWED, login(player).getResult());
+    assertEquals(PlayerLoginEvent.Result.KICK_OTHER, login(UUID.randomUUID()).getResult());
+    assertFalse(
+        Files.readString(root.resolve("state/compliance.json"))
+            .contains(INVITATION.replace("-", "").toUpperCase(Locale.ROOT)));
+  }
+
+  @Test
+  void anInvitationCodeThatCannotBeCheckedIsNotCalledInvalid() throws Exception {
+    assertEquals(404, redeem(port, INVITATION));
+    admission = admission(Admission.class, true, code -> "unknown");
+    assertEquals(404, redeem(port, INVITATION));
+    admission = admission(Admission.class, true, code -> "expired");
+    assertEquals(410, redeem(port, INVITATION));
+    admission =
+        admission(
+            Admission.class,
+            true,
+            code -> {
+              throw new IllegalStateException("Admission is not running");
+            });
+    assertEquals(503, redeem(port, INVITATION));
+    admission = admission(Admission.class, false, code -> UUID.randomUUID().toString());
+    assertEquals(503, redeem(port, INVITATION));
+    // An earlier version has no such method.
+    admission = admission(Plugin.class, true, code -> null);
+    assertEquals(503, redeem(port, INVITATION));
+    assertTrue(Files.notExists(root.resolve("state/compliance.json")));
+    assertEquals(200, redeem(port, challenge(UUID.randomUUID())));
+  }
+
+  @Test
+  void guessingInvitationCodesIsRateLimited() throws Exception {
+    for (int attempt = 0; attempt < 120; attempt++) assertEquals(404, redeem(port, INVITATION));
+    assertEquals(429, redeem(port, INVITATION));
   }
 
   private <T extends Exception> T failedReload(Class<T> expected) throws Exception {

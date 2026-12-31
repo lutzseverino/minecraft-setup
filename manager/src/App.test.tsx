@@ -38,6 +38,7 @@ afterEach(() => {
 });
 
 const button = (name: string) => screen.getByRole("button", { name });
+const codeLabel = "Código de invitación o de Minecraft";
 const heading = (name: string) => screen.findByRole("heading", { name });
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -200,14 +201,14 @@ it("leads with the code and sends a new one without another setup", async () => 
   screen.getByText(/^Este código ha caducado/);
   expect(screen.queryByText("Ahora, a jugar")).toBeNull();
 
-  type("Código de configuración", "aaaa-bbbb-cccc-dddd");
+  type(codeLabel, "aaaa-bbbb-cccc-dddd");
   fireEvent.click(button("Enviar código"));
   await heading("El servidor ha aceptado tu código.");
   expect(redeem).toHaveBeenLastCalledWith(
     expect.objectContaining({ challenge: "AAAA-BBBB-CCCC-DDDD" }),
   );
   expect(install).toHaveBeenCalledOnce();
-  expect(screen.queryByLabelText("Código de configuración")).toBeNull();
+  expect(screen.queryByLabelText(codeLabel)).toBeNull();
   screen.getByText("Ahora, a jugar");
 
   // The accepted code is spent, so another run must not send it.
@@ -215,6 +216,140 @@ it("leads with the code and sends a new one without another setup", async () => 
   fireEvent.click(button("Configurar"));
   await heading("Todo está listo.");
   expect(redeem).toHaveBeenCalledTimes(2);
+});
+
+const invitationCode = "01234-56789-ABCDE-FGHJK";
+
+/** Someone who never set up this server goes through every screen. */
+async function openStepsAsNewPlayer(code = "") {
+  vi.spyOn(tauri, "detectLaunchers").mockResolvedValue(
+    launchersFound("official"),
+  );
+  render(<App />);
+  type(/^Dirección/, "play.example.com");
+  if (code) type(codeLabel, code);
+  fireEvent.click(button("Continuar"));
+  await heading("Elige tu launcher.");
+  await waitFor(() => expect(canContinue()).toBe(true));
+  fireEvent.click(button("Continuar"));
+  fireEvent.click(button("Ver pasos"));
+  await heading("Revisa los pasos.");
+}
+
+it("asks new and returning players for their own code", () => {
+  render(<App />);
+  const field = screen.getByLabelText<HTMLInputElement>(codeLabel);
+  expect(field.maxLength).toBeGreaterThanOrEqual(invitationCode.length);
+  expect(field.placeholder).toBe("");
+  expect(field.labels?.[0].textContent).not.toMatch(/opcional/);
+  screen.getByText(
+    "Si es la primera vez que entras en este servidor, escribe el código de tu invitación. Si ya juegas en él y Minecraft te mostró un código, escribe ese.",
+  );
+});
+
+it("sends an invitation code and says it is needed again", async () => {
+  const redeem = vi.spyOn(tauri, "redeemSetupAttestation");
+  await openStepsAsNewPlayer(invitationCode.toLowerCase());
+  fireEvent.click(button("Configurar"));
+  await heading("El servidor ha aceptado tu código.");
+  expect(redeem).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ challenge: invitationCode }),
+  );
+  screen.getByText(
+    /^Al entrar, Minecraft te pedirá el código de tu invitación/,
+  );
+  expect(screen.queryByLabelText(codeLabel)).toBeNull();
+
+  // The server already accepted it, so another run does not ask again.
+  fireEvent.click(button("Pasos"));
+  fireEvent.click(button("Configurar"));
+  await heading("Todo está listo.");
+  expect(screen.queryByLabelText(codeLabel)).toBeNull();
+});
+
+it("lets a new player who skipped the code send it at the end", async () => {
+  const redeem = vi
+    .spyOn(tauri, "redeemSetupAttestation")
+    .mockRejectedValueOnce({ code: "challenge_expired", message: "Expired" });
+  await openStepsAsNewPlayer();
+  fireEvent.click(button("Configurar"));
+  await heading("Todo está listo.");
+  screen.getByText("¿Aún no has enviado tu código?");
+  screen.getByText("Ahora, a jugar");
+  expect((button("Enviar código") as HTMLButtonElement).disabled).toBe(true);
+  type(codeLabel, invitationCode);
+  fireEvent.click(button("Enviar código"));
+  await heading("El servidor todavía no ha aceptado tu código.");
+  screen.getByText(
+    "Tu invitación ha caducado. Pide una nueva a quien te invitó.",
+  );
+  type(codeLabel, "aaaaa-bbbbb-ccccc-ddddd");
+  fireEvent.click(button("Enviar código"));
+  await heading("El servidor ha aceptado tu código.");
+  expect(redeem).toHaveBeenCalledTimes(2);
+  screen.getByText(/^Al entrar, Minecraft te pedirá/);
+});
+
+it("does not ask a returning player for a code or to type it again", async () => {
+  await openSteps();
+  fireEvent.click(button("Configurar"));
+  await heading("Todo está listo.");
+  expect(screen.queryByLabelText(codeLabel)).toBeNull();
+  cleanup();
+  await openSteps("0123-4567-89ab-cdef");
+  fireEvent.click(button("Configurar"));
+  await heading("El servidor ha aceptado tu código.");
+  expect(screen.queryByText(/te pedirá el código/)).toBeNull();
+});
+
+it.each([
+  ["challenge_invalid", /^Este código de invitación no es correcto/],
+  ["fingerprint_mismatch", /^La configuración del servidor ha cambiado/],
+  ["profile_invalid", /^La configuración del servidor ha cambiado/],
+])("explains %s for an invitation code", async (code, text) => {
+  vi.spyOn(tauri, "redeemSetupAttestation").mockRejectedValue({
+    code,
+    message: "Raw detail",
+  });
+  await openStepsAsNewPlayer(invitationCode);
+  fireEvent.click(button("Configurar"));
+  await heading("El servidor todavía no ha aceptado tu código.");
+  screen.getByText(text);
+});
+
+it("sends a late or corrected code from a manual check too", async () => {
+  vi.spyOn(tauri, "detectLaunchers").mockResolvedValue(launchersFound());
+  const redeem = vi
+    .spyOn(tauri, "redeemSetupAttestation")
+    .mockRejectedValueOnce({ code: "challenge_expired", message: "Expired" });
+  render(<App />);
+  type(/^Dirección/, "play.example.com");
+  fireEvent.click(button("Continuar"));
+  await heading("Elige tu launcher.");
+  await waitFor(() => expect(canContinue()).toBe(true));
+  fireEvent.click(button("Continuar"));
+  fireEvent.click(button("Continuar"));
+  await heading("Comprueba una instalación manual");
+  type("Carpeta del juego", "/game");
+  expect(screen.queryByLabelText(codeLabel)).toBeNull();
+  fireEvent.click(button("Comprobar"));
+  await screen.findByText(
+    "Todos los archivos coinciden con el perfil elegido.",
+  );
+  expect(redeem).not.toHaveBeenCalled();
+  type(codeLabel, invitationCode);
+  fireEvent.click(button("Enviar código"));
+  await screen.findByText(/^Tu invitación ha caducado/);
+  type(codeLabel, "aaaaa-bbbbb-ccccc-ddddd");
+  fireEvent.click(button("Enviar código"));
+  await screen.findByText(/^Al entrar, Minecraft te pedirá/);
+  expect(redeem).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      challenge: "AAAAA-BBBBB-CCCCC-DDDDD",
+      gameDir: "/game",
+    }),
+  );
+  expect(screen.queryByLabelText(codeLabel)).toBeNull();
 });
 
 it("holds code retries until the app update stops", async () => {
@@ -238,11 +373,11 @@ it("holds code retries until the app update stops", async () => {
   fireEvent.click(button("Configurar"));
   await heading("El servidor todavía no ha aceptado tu código.");
   fireEvent.click(button("Actualizar y reiniciar"));
-  type("Código de configuración", "aaaa-bbbb-cccc-dddd");
+  type(codeLabel, "aaaa-bbbb-cccc-dddd");
   const send = button("Enviar código") as HTMLButtonElement;
   expect(send.disabled).toBe(true);
   fireEvent.click(send);
-  fireEvent.keyDown(screen.getByLabelText("Código de configuración"), {
+  fireEvent.keyDown(screen.getByLabelText(codeLabel), {
     key: "Enter",
   });
   expect(redeem).toHaveBeenCalledOnce();

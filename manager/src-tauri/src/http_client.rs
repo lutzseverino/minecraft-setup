@@ -271,12 +271,8 @@ fn protocol_error_message(status: u16, bytes: &[u8], description: &str) -> Probl
         .and_then(|problem| problem.code);
     let message = match code.as_deref() {
         Some("invalid_request") => "The server could not read this setup request.".into(),
-        Some("challenge_invalid") => {
-            "That setup code is not valid. Check the code shown by Minecraft.".to_string()
-        }
-        Some("challenge_expired") => {
-            "This setup code has expired. Reconnect to the server to get a new one.".to_string()
-        }
+        Some("challenge_invalid") => "That code is not valid or was already used.".to_string(),
+        Some("challenge_expired") => "This code has expired.".to_string(),
         Some("fingerprint_mismatch") => {
             "The server setup changed. Check the server again and apply the new setup.".to_string()
         }
