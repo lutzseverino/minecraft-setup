@@ -2,4 +2,4 @@
 
 Look up server administration details.
 
-- [Operator reference](operations.md) covers permissions, commands, messages and backups.
+- [Operator reference](operations.md): permissions, commands, messages and backups.

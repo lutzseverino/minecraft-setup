@@ -1,6 +1,6 @@
 # Development
 
-Work on the admission plugin. Setup and validation commands live in the
+Develop and test the admission plugin using the setup and validation commands in the
 [repository guide](../../../docs/development/README.md).
 
 ## Index

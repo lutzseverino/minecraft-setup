@@ -43,32 +43,29 @@ Separate admission, publisher and manager jobs run the component checks. Manager
 macOS Apple Silicon, macOS Intel, Linux x64 and Windows x64 bundles. Linux
 source validation alone does not establish native signed-release acceptance.
 
-The canonical factory input is `.scriptorium/Dockerfile`, built from stdin without a build context,
-then adds its agent layer. The combined image supplies Node.js 24/npm 11.6.2,
-JDK 21, stable Rust/rustfmt/Clippy and Linux Tauri prerequisites system-wide.
-Dependencies are installed in the fresh checkout at run time as `agent`.
-The Maven wrapper downloads its own Maven distribution.
+Run `node operations/repo-canon.mjs check` to validate documentation links and indexes.
 
-The canonical root factory configuration is `.scriptorium/config.json`, version 3.
-Before the supported adoption update, both inputs remain under `.factory/`.
-Live factory delivery requires
-a Scriptorium v4 host that accepts it; source validation does not establish
-that host or signed native-release acceptance.
+### Agent sandbox
+
+The `Sandbox image` GitHub Actions job builds `.scriptorium/Dockerfile` from
+stdin without a build context when the Dockerfile or workflow changes.
+The image supplies Node.js 24/npm 11.6.2, JDK 21, stable Rust with rustfmt
+and Clippy, and Linux Tauri prerequisites. The sandbox verifier adds a pinned
+agent layer and installs dependencies as the unprivileged `agent` user in
+a fresh checkout. The Maven wrapper downloads its own Maven distribution.
 
 On a Mac with Docker Desktop, verify a reviewed full head SHA with
-`bash docs/development/verify-agent-sandbox.sh <SHA>`. The procedure clones that
-exact revision into a fresh directory, builds both contextless image layers
-using the pinned released factory agent layer, then runs all canonical checks
-as its actual unprivileged `agent` user. It prints the image content digest,
-head, identity and per-check exit codes, and removes its checkout, container and
-image tags afterward. No provider credentials are needed.
+`bash docs/development/verify-agent-sandbox.sh <SHA>`. The script clones that
+revision into a fresh directory, builds both layers without a build context
+and runs the checks as `agent`. It prints the image digest, head, identity and
+per-check exit codes, then removes its checkout, container and image tags.
+No provider credentials are needed.
+
 The verifier prefers `.scriptorium/Dockerfile` and also supports reviewed
 pre-update revisions that still use `.factory/Dockerfile`. It fails explicitly
 if neither Dockerfile exists. Run `npm test` to check both input layouts and
 missing-input rejection without Docker or network access; those tests do not
 build an image or run the component checks in a container.
-The factory layer is source-pinned for reproducibility; it is validation tooling,
-not evidence of live factory delivery.
 
 ## Index
 

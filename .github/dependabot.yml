@@ -21,8 +21,6 @@ updates:
     exclude-paths:
       - .github/workflows/issue-contracts.yml
       - .github/workflows/pr-metadata.yml
-      - .github/workflows/sandbox-image.yml
-      - .github/workflows/standards-update.yml
   - package-ecosystem: npm
     directories:
       - /protocol
